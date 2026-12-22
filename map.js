@@ -22,7 +22,7 @@ const globe = (() => {
 
   function draw() {
     frame = 0;
-    const r = cv.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+    const r = { width: cv.clientWidth, height: cv.clientHeight }, dpr = Math.min(devicePixelRatio || 1, 2);
     if (!r.width) return;
     if (r.width !== W || r.height !== H || cv.width !== Math.round(r.width * dpr)) { W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     cx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -107,17 +107,19 @@ const globe = (() => {
     } catch { if (my === ask) note.textContent = 'Каталог не отвечает.'; }
   }
 
+  // Pointer position in the canvas's own pixels, also when the page is enlarged.
+  const spotOf = e => { const b = cv.getBoundingClientRect(), f = cv.clientWidth / b.width; return [(e.clientX - b.left) * f, (e.clientY - b.top) * f]; };
   const fingers = new Map(); let travel = 0;
-  cv.addEventListener('pointerdown', e => { cancelAnimationFrame(flight); cv.setPointerCapture(e.pointerId); if (!fingers.size) travel = 0; fingers.set(e.pointerId, [e.offsetX, e.offsetY]); });
+  cv.addEventListener('pointerdown', e => { cancelAnimationFrame(flight); cv.setPointerCapture(e.pointerId); if (!fingers.size) travel = 0; fingers.set(e.pointerId, spotOf(e)); });
   cv.addEventListener('pointermove', e => {
     const was = fingers.get(e.pointerId); if (!was) return;
-    const now = [e.offsetX, e.offsetY], other = [...fingers].find(f => f[0] !== e.pointerId)?.[1];
+    const now = spotOf(e), other = [...fingers].find(f => f[0] !== e.pointerId)?.[1];
     travel += Math.hypot(now[0] - was[0], now[1] - was[1]);
     if (other) { travel += 99; zoom(Math.hypot(now[0] - other[0], now[1] - other[1]) / (Math.hypot(was[0] - other[0], was[1] - other[1]) || 1)); }
     else if (travel > 5) turn(now[0] - was[0], now[1] - was[1]);
     fingers.set(e.pointerId, now);
   });
-  cv.addEventListener('pointerup', e => { if (fingers.delete(e.pointerId) && !fingers.size && travel <= 5) pick(e.offsetX, e.offsetY); });
+  cv.addEventListener('pointerup', e => { if (fingers.delete(e.pointerId) && !fingers.size && travel <= 5) pick(...spotOf(e)); });
   cv.addEventListener('pointercancel', e => fingers.delete(e.pointerId));
   cv.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(-e.deltaY * .0015)); }, { passive: false });
   cv.addEventListener('keydown', e => {

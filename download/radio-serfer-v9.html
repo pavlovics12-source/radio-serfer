@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-version="8">
+<html lang="ru" data-version="9">
 <head>
 <meta charset="utf-8">
 <title>Радиосёрфер</title>
@@ -78,18 +78,18 @@ footer{padding-block:0 max(28px,env(safe-area-inset-bottom));font-size:14px;colo
 li.grouped{grid-template-columns:minmax(0,1fr) auto 48px}li .g{background:none;border:0;padding:0 10px;font-size:14px;text-decoration:underline;text-underline-offset:3px}
 #where{background:none;border:0;color:#fff;text-decoration:underline;text-underline-offset:3px;min-height:36px;font-size:14px}
 #map{position:relative;background:#0e2596;border-radius:18px;overflow:hidden;color:#fff;margin-top:8px}
-#globe{display:block;width:100%;height:min(62vh,560px);touch-action:none;cursor:grab}
+#globe{display:block;width:100%;height:min(calc(62vh/var(--z,1)),560px);touch-action:none;cursor:grab}
 .zoom{position:absolute;right:12px;top:12px;display:grid;gap:8px}.zoom button{width:44px;height:44px;border:0;border-radius:50%;background:#fff;color:#1636c9;font-size:24px;line-height:1}
 #mapnote{margin:0;padding:10px 16px 14px;font-size:14px;min-height:44px}
 .flag{display:inline-block;width:20px;height:15px;margin-right:8px;border-radius:2px;vertical-align:-2px;background-repeat:no-repeat;box-shadow:0 0 0 1px #0002;flex:none}
 @supports(appearance:base-select){#country,#country::picker(select){appearance:base-select}#country{display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden}#country::picker-icon{margin-left:auto}
-#country::picker(select){background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:6px;max-height:60vh;min-width:260px}
+#country::picker(select){background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:6px;max-height:calc(60vh/var(--z,1));min-width:260px}
 #country option{min-height:40px;border-radius:8px;padding:0 10px;display:flex;align-items:center}#country option:checked{background:var(--field);font-weight:600}#country option:hover{background:var(--field)}#country option::checkmark{display:none}#country optgroup{color:var(--soft);font-size:14px}#country option{color:var(--ink);font-size:16px}}
-dialog{border:0;border-radius:18px;background:var(--bg);color:var(--ink);padding:22px;width:min(440px,calc(100vw - 32px))}dialog::backdrop{background:#060a2499}
+dialog{border:0;border-radius:18px;background:var(--bg);color:var(--ink);padding:22px;width:min(440px,calc(100vw/var(--z,1) - 32px))}dialog::backdrop{background:#060a2499}
 h3{margin:0 0 12px;font:600 19px/1.3 Unbounded,system-ui,sans-serif;overflow-wrap:anywhere}
-#gchecks{max-height:45vh;overflow:auto;margin-bottom:12px}#gchecks label{display:flex;gap:12px;align-items:center;min-height:44px}#gchecks input{width:20px;height:20px;accent-color:var(--blue);flex:none}
+#gchecks{max-height:calc(45vh/var(--z,1));overflow:auto;margin-bottom:12px}#gchecks label{display:flex;gap:12px;align-items:center;min-height:44px}#gchecks input{width:20px;height:20px;accent-color:var(--blue);flex:none}
 .row{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}.row .main{background:var(--blue);color:#fff}
-@media(max-width:640px){nav button{padding:10px 9px}#globe{height:52vh}.extras{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}.extras label{flex-direction:column;align-items:flex-start;gap:4px}.extras select,#vol{width:100%}#vol{height:36px}.now{padding-top:16px}#filters{grid-template-columns:1fr 1fr}#surf{padding:0 12px;font-size:15px}li .st{grid-template-columns:minmax(0,1fr)}.controls{gap:8px}#play{width:68px;height:68px}}
+@media(max-width:640px){h2{font-size:clamp(22px,calc(6.4vw/var(--z,1)),34px)}nav button{padding:10px 9px}#globe{height:calc(52vh/var(--z,1))}.extras{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}.extras label{flex-direction:column;align-items:flex-start;gap:4px}.extras select,#vol{width:100%}#vol{height:36px}.now{padding-top:16px}#filters{grid-template-columns:1fr 1fr}#surf{padding:0 12px;font-size:15px}li .st{grid-template-columns:minmax(0,1fr)}.controls{gap:8px}#play{width:68px;height:68px}}
 @media(max-width:380px){.round{width:44px;height:44px}#surf{font-size:14px;padding:0 10px}}
 </style>
 </head>
@@ -114,7 +114,6 @@ h3{margin:0 0 12px;font:600 19px/1.3 Unbounded,system-ui,sans-serif;overflow-wra
     <label>Громкость <input id="vol" type="range" min="0" max="100" value="80"></label>
     <label>Таймер сна <select id="sleep"><option value="0">выключен</option><option value="15">15 минут</option><option value="30">30 минут</option><option value="60">1 час</option><option value="90">1,5 часа</option></select></label>
     <label>Сёрфинг: по <select id="step"><option value="10">10 секунд</option><option value="20" selected>20 секунд</option><option value="40">40 секунд</option></select></label>
-    <label>Пауза <select id="pausemode"><option value="tap">касанием (проверена)</option><option value="wear">при снятии наушников (проба)</option></select></label>
   </div>
   <p id="buddy">Команд с наушников пока не было</p>
   <details id="journal"><summary>Журнал наушников</summary>
@@ -209,7 +208,7 @@ const globe = (() => {
 
   function draw() {
     frame = 0;
-    const r = cv.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+    const r = { width: cv.clientWidth, height: cv.clientHeight }, dpr = Math.min(devicePixelRatio || 1, 2);
     if (!r.width) return;
     if (r.width !== W || r.height !== H || cv.width !== Math.round(r.width * dpr)) { W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     cx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -294,17 +293,19 @@ const globe = (() => {
     } catch { if (my === ask) note.textContent = 'Каталог не отвечает.'; }
   }
 
+  // Pointer position in the canvas's own pixels, also when the page is enlarged.
+  const spotOf = e => { const b = cv.getBoundingClientRect(), f = cv.clientWidth / b.width; return [(e.clientX - b.left) * f, (e.clientY - b.top) * f]; };
   const fingers = new Map(); let travel = 0;
-  cv.addEventListener('pointerdown', e => { cancelAnimationFrame(flight); cv.setPointerCapture(e.pointerId); if (!fingers.size) travel = 0; fingers.set(e.pointerId, [e.offsetX, e.offsetY]); });
+  cv.addEventListener('pointerdown', e => { cancelAnimationFrame(flight); cv.setPointerCapture(e.pointerId); if (!fingers.size) travel = 0; fingers.set(e.pointerId, spotOf(e)); });
   cv.addEventListener('pointermove', e => {
     const was = fingers.get(e.pointerId); if (!was) return;
-    const now = [e.offsetX, e.offsetY], other = [...fingers].find(f => f[0] !== e.pointerId)?.[1];
+    const now = spotOf(e), other = [...fingers].find(f => f[0] !== e.pointerId)?.[1];
     travel += Math.hypot(now[0] - was[0], now[1] - was[1]);
     if (other) { travel += 99; zoom(Math.hypot(now[0] - other[0], now[1] - other[1]) / (Math.hypot(was[0] - other[0], was[1] - other[1]) || 1)); }
     else if (travel > 5) turn(now[0] - was[0], now[1] - was[1]);
     fingers.set(e.pointerId, now);
   });
-  cv.addEventListener('pointerup', e => { if (fingers.delete(e.pointerId) && !fingers.size && travel <= 5) pick(e.offsetX, e.offsetY); });
+  cv.addEventListener('pointerup', e => { if (fingers.delete(e.pointerId) && !fingers.size && travel <= 5) pick(...spotOf(e)); });
   cv.addEventListener('pointercancel', e => fingers.delete(e.pointerId));
   cv.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(-e.deltaY * .0015)); }, { passive: false });
   cv.addEventListener('keydown', e => {
@@ -343,6 +344,21 @@ const QUICK = [['EU', 'Вся Европа'], ['RU', 'Россия'], ['DE', 'Г
 // The number lives in one place: data-version in index.html.
 const VERSION = +document.documentElement.dataset.version;
 $('ver').textContent = 'версия ' + VERSION;
+
+/* ---------- phones set to "desktop site" ---------- */
+// That browser setting ignores the page's phone layout and shrinks a 980 px page onto the screen.
+// Enlarge the page back and switch the phone styles on by hand.
+const phoneRules = [...document.styleSheets].flatMap(sh => { try { return [...sh.cssRules]; } catch { return []; } })
+  .filter(q => q.media && /max-width/.test(q.media.mediaText)).map(q => ({ q, text: q.media.mediaText, max: parseInt(q.media.mediaText.match(/max-width:\s*(\d+)/)[1]) }));
+function fitPhone() {
+  const vv = window.visualViewport, real = Math.min(screen.width, vv ? vv.width * vv.scale : Infinity), layout = document.documentElement.clientWidth;
+  if (vv && vv.scale > 1.01) return;            // pinched in by hand
+  const z = matchMedia('(pointer: coarse)').matches && real >= 280 && layout / real > 1.3 ? layout / real : 1;
+  document.body.style.zoom = z === 1 ? '' : z;
+  document.documentElement.style.setProperty('--z', z);
+  for (const { q, text, max } of phoneRules) q.media.mediaText = z === 1 ? text : real <= max ? 'all' : 'not all';
+}
+fitPhone(); addEventListener('resize', fitPhone);
 
 /* ---------- storage ---------- */
 const store = {
@@ -551,25 +567,12 @@ const silence = (() => {
   v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
   return URL.createObjectURL(new Blob([v.buffer], { type: 'audio/wav' }));
 })();
-// Trial mode for taking the headphones off: the clip is paused, so the system honestly reports "paused" and the headphones
-// may ask to resume when put back on; the sound link is kept open separately by noise at about -86 dB.
-let link = null;
-function keepLink(on) {
-  if (!on) { link?.suspend().catch(() => {}); return; }
-  if (!link) {
-    link = new AudioContext();
-    const buf = link.createBuffer(1, link.sampleRate * 2, link.sampleRate), d = buf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() - .5) * 1e-4;
-    const src = link.createBufferSource(); src.buffer = buf; src.loop = true; src.connect(link.destination); src.start();
-  }
-  link.resume().catch(() => {});
-}
 let holding = false, holdTimer = 0, cutOff = false;
-const detach = () => { clearTimeout(watchdog); clearTimeout(holdTimer); holding = false; keepLink(false); audio.loop = false; if (hls) { hls.destroy(); hls = null; } };
+const detach = () => { clearTimeout(watchdog); clearTimeout(holdTimer); holding = false; audio.loop = false; if (hls) { hls.destroy(); hls = null; } };
 function hold() {
   detach(); holding = true; audio.loop = true; audio.src = silence;
   const rest = () => { if (holding) audio.pause(); };
-  audio.play().then(() => { if (holding) { clearTimeout(holdTimer); const wear = $('pausemode').value === 'wear'; if (wear) keepLink(true); holdTimer = setTimeout(rest, wear ? 250 : HOLD); } }).catch(() => {});
+  audio.play().then(() => { if (holding) { clearTimeout(holdTimer); holdTimer = setTimeout(rest, HOLD); } }).catch(() => {});
 }
 function release() { detach(); audio.pause(); audio.removeAttribute('src'); audio.load(); }
 function hlsLib() {
@@ -744,7 +747,7 @@ let lastCommand = 0, pausedAt = 0, heardCommands = [];
 const journal = [];
 function note(what) {
   const d = new Date(), t = d.toLocaleTimeString('ru') + '.' + String(d.getMilliseconds()).padStart(3, '0');
-  journal.push(`${t} ${what} | радио: ${wanted ? 'играет' : 'пауза'} | режим: ${$('pausemode').value === 'wear' ? 'проба' : 'касание'}`);
+  journal.push(`${t} ${what} | радио: ${wanted ? 'играет' : 'пауза'}`);
   if (journal.length > 60) journal.shift();
   $('log').value = `Версия ${VERSION}\n` + journal.join('\n');
 }
@@ -829,7 +832,6 @@ addEventListener('resize', () => mark(false));
   const country = f.country ?? 'EU';
   fillCountries(country && country !== 'EU' && !EUROPE.includes(country) ? [country] : []); $('country').value = country; drawQuick();
   $('buds').value = store.get('swipe') === 'fav' ? 'fav' : 'from'; $('buds').onchange = () => store.set('swipe', $('buds').value);
-  $('pausemode').value = store.get('pausetrial', 'tap'); $('pausemode').onchange = () => store.set('pausetrial', $('pausemode').value);
   $('step').value = store.get('step', '20'); $('vol').value = store.get('vol', 80); audio.volume = $('vol').value / 100;
   drawGenres();
   const last = store.get('last', null);

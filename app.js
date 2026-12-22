@@ -9,6 +9,10 @@ const LANGS = [['', 'Все языки'], ['russian', 'Русский'], ['engli
 const EUROPE = 'RU DE GB AT CH AL AD BY BE BA BG HR CY CZ DK EE FO FI FR GI GR GG HU IS IE IM IT JE XK LV LI LT LU MT MD MC ME NL MK NO PL PT RO SM RS SK SI ES SE TR UA VA'.split(' ');
 const QUICK = [['EU', 'Вся Европа'], ['RU', 'Россия'], ['DE', 'Германия'], ['GB', 'Великобритания'], ['AT', 'Австрия'], ['CH', 'Швейцария'], ['', 'Весь мир']];
 
+// The number lives in one place: data-version in index.html.
+const VERSION = +document.documentElement.dataset.version;
+$('ver').textContent = 'версия ' + VERSION;
+
 /* ---------- storage ---------- */
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('radio.' + k)) ?? d; } catch { return d; } },
@@ -411,7 +415,7 @@ function note(what) {
   const d = new Date(), t = d.toLocaleTimeString('ru') + '.' + String(d.getMilliseconds()).padStart(3, '0');
   journal.push(`${t} ${what} | радио: ${wanted ? 'играет' : 'пауза'} | режим: ${$('pausemode').value === 'wear' ? 'проба' : 'касание'}`);
   if (journal.length > 60) journal.shift();
-  $('log').value = 'Версия 7\n' + journal.join('\n');
+  $('log').value = `Версия ${VERSION}\n` + journal.join('\n');
 }
 $('copylog').onclick = async () => {
   try { await navigator.clipboard.writeText($('log').value); } catch { $('log').select(); document.execCommand('copy'); }
@@ -503,6 +507,12 @@ addEventListener('resize', () => mark(false));
   load();
   api('countrycodes').then(list => {
     fillCountries([...new Set(list.map(c => c.name))].filter(c => /^[A-Z]{2}$/.test(c) && !EUROPE.includes(c)));
+  }).catch(() => {});
+  // The site always carries the newest number, so a file on disk can tell that it is out of date.
+  fetch('https://pavlovics12-source.github.io/radio-serfer/version.json', { cache: 'no-store' }).then(r => r.json()).then(({ version }) => {
+    if (!(version > VERSION)) return;
+    $('newer').hidden = false;
+    $('newer').textContent = `Вышла версия ${Number(version)}. ` + (secure ? 'Обновите страницу.' : `Скачайте в чате проекта файл radio-serfer-v${Number(version)}.html.`);
   }).catch(() => {});
   if (secure && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }

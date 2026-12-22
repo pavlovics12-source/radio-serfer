@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-version="8">
 <head>
 <meta charset="utf-8">
 <title>Радиосёрфер</title>
@@ -15,7 +15,7 @@
 </head>
 <body>
 <header id="tuner">
-  <div class="top"><h1>Радиосёрфер</h1><p id="status" role="status" title="Версия 7">Загружаю станции…</p></div>
+  <div class="top"><h1>Радиосёрфер <span id="ver"></span></h1><p id="status" role="status">Загружаю станции…</p></div>
   <div class="now">
     <h2 id="name">Крутите шкалу</h2>
     <p id="meta">или выберите станцию из списка</p>
@@ -38,9 +38,10 @@
   </div>
   <p id="buddy">Команд с наушников пока не было</p>
   <details id="journal"><summary>Журнал наушников</summary>
-    <textarea id="log" readonly rows="8" aria-label="Журнал наушников">Версия 7: команд пока не было</textarea>
+    <textarea id="log" readonly rows="8" aria-label="Журнал наушников">Команд пока не было</textarea>
     <button id="copylog">Скопировать журнал</button>
   </details>
+  <p id="newer" hidden></p>
 </header>
 <main>
   <nav aria-label="Разделы">
@@ -77,7 +78,7 @@
   <p id="empty" hidden></p>
   <button id="more" hidden>Показать ещё</button>
 </main>
-<footer>Каталог станций: <a href="https://www.radio-browser.info/">Radio Browser</a>, открытая база, которую ведёт сообщество. Версия приложения: 7.</footer>
+<footer>Каталог станций: <a href="https://www.radio-browser.info/">Radio Browser</a>, открытая база, которую ведёт сообщество.</footer>
 <dialog id="gdialog" aria-labelledby="gtitle"><form id="gform" method="dialog">
   <h3 id="gtitle"></h3>
   <div id="gchecks"></div>

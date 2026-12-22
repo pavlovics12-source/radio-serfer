@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-version="11">
+<html lang="ru" data-version="12">
 <head>
 <meta charset="utf-8">
 <title>Радиосёрфер</title>
@@ -38,7 +38,6 @@
     <label>Громкость <input id="vol" type="range" min="0" max="100" value="80"></label>
     <label>Таймер сна <select id="sleep"><option value="0">выключен</option><option value="15">15 минут</option><option value="30">30 минут</option><option value="60">1 час</option><option value="90">1,5 часа</option></select></label>
     <label>Сёрфинг: по <select id="step"><option value="10">10 секунд</option><option value="20" selected>20 секунд</option><option value="40">40 секунд</option></select></label>
-    <label class="buds">Пауза <select id="pausemode"><option value="clip">касанием (проверена)</option><option value="plain">как на YouTube (проба)</option></select></label>
   </div>
   <p id="buddy">Команд с наушников пока не было</p>
   <details id="journal"><summary>Журнал наушников</summary>
@@ -63,6 +62,21 @@
     <h4 id="lg" class="phone">Жанр</h4>
     <div id="genres" class="chips" role="group" aria-label="Жанр"></div>
   </form>
+  <details id="syncbox" hidden><summary id="synctitle"></summary>
+    <div id="syncoff">
+      <ol>
+        <li><a href="https://github.com/settings/personal-access-tokens/new?name=radio-serfer&amp;description=Favorites&amp;target_name=pavlovics12-source&amp;expires_in=none&amp;contents=write" target="_blank" rel="noopener">Откройте страницу ключа на GitHub</a>. Название и срок уже заполнены.</li>
+        <li>В разделе Repository access выберите Only select repositories и отметьте radio-serfer-data.</li>
+        <li>Нажмите внизу Generate token и скопируйте ключ.</li>
+        <li>Вставьте ключ сюда:</li>
+      </ol>
+      <form id="syncform"><input id="synckey" type="password" autocomplete="off" placeholder="github_pat_…" aria-label="Ключ GitHub" required><button>Подключить</button></form>
+      <p id="syncerr" role="alert"></p>
+    </div>
+    <div id="syncon"><p id="syncstate" role="status"></p>
+      <div class="row2"><button id="syncphone">Подключить телефон</button><button id="syncnow">Обновить сейчас</button><button id="syncstop">Отключить здесь</button></div>
+      <div id="qr"></div></div>
+  </details>
   <div id="favtools" hidden>
     <div id="groups" class="chips" role="group" aria-label="Группы избранного"></div>
     <details id="rename"><summary>Изменить группу</summary>
@@ -95,6 +109,8 @@
 <script src="geo.js"></script>
 <script src="map.js"></script>
 <script src="flags.js"></script>
+<script src="qr.js"></script>
 <script src="app.js"></script>
+<script src="sync.js"></script>
 </body>
 </html>

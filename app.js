@@ -36,6 +36,7 @@ const store = {
   set(k, v) { try { localStorage.setItem('radio.' + k, JSON.stringify(v)); } catch {} }
 };
 let favs = store.get('favs', []), hist = store.get('hist', []);
+function saveFavs(next) { const before = favs; favs = next; store.set('favs', favs); sync.record(before, favs); sync.soon(); }
 const isFav = s => favs.some(f => f.id === s.id);
 // Favourites carry their group names in `g`; a station may be in several groups, and a group exists while it has stations.
 const NOGROUP = '\u0000';
@@ -173,8 +174,7 @@ function mark(smooth = true) {
 }
 function toggleFav(s) {
   if (!s) return;
-  favs = isFav(s) ? favs.filter(f => f.id !== s.id) : [s, ...favs];
-  store.set('favs', favs);
+  saveFavs(isFav(s) ? favs.filter(f => f.id !== s.id) : [s, ...favs]);
   if (tab === 'fav') return render();
   $('favn').textContent = favs.length || '';
   document.querySelectorAll('#list li').forEach(li => { if (li.dataset.id === s.id) li.lastChild.setAttribute('aria-pressed', isFav(s)); });
@@ -208,7 +208,7 @@ function editGroups(id) {
   $('gnew').value = '';
   if (!$('gdialog').open) $('gdialog').showModal();
 }
-function saveGroups(change) { favs = favs.map(change); store.set('favs', favs); render(); }
+function saveGroups(change) { saveFavs(favs.map(change)); render(); }
 $('gform').onsubmit = () => {
   const g = [...$('gchecks').querySelectorAll(':checked')].map(c => c.value), extra = $('gnew').value.trim();
   if (extra && !g.includes(extra)) g.push(extra);
@@ -226,9 +226,8 @@ $('ungroup').onclick = () => { const from = group; group = ''; store.set('group'
 let current = null, wanted = false, heard = false, dir = 0, fails = 0, retries = 0, token = 0, hls = null, watchdog = 0;
 const say = t => { $('status').textContent = t; };
 
-// While paused, a silent clip plays in place of the station, so for the system and the headphones nothing changes:
-// In a test with ACCENTUM Plus on Windows taps worked while sound was flowing, but not after it stopped.
-// The 'pause' command below therefore works as a toggle.
+// Stand-in for a station that has no sound to pause (it never started, or dropped the line during a pause): a silent clip
+// keeps the media controls alive, and the 'pause' command below then works as a toggle.
 const HOLD = 3 * 60 * 60000;
 const silence = (() => {
   const rate = 8000, n = rate * 10, v = new DataView(new ArrayBuffer(44 + n * 2));
@@ -239,11 +238,11 @@ const silence = (() => {
 })();
 let holding = false, holdTimer = 0, cutOff = false;
 const detach = () => { clearTimeout(watchdog); clearTimeout(holdTimer); holding = false; plain = false; audio.loop = false; if (hls) { hls.destroy(); hls = null; } };
-// 'plain' mode pauses the station itself, as YouTube does: the headphones see one clean change from playing to paused.
-// Swapping in the silent clip shows them "playing" once more, which may be why they do not resume when put back on.
+// The station itself is paused, as YouTube does. Confirmed with ACCENTUM Plus on Windows: they resume both by a tap and
+// when put back on. Swapping in the silent clip here breaks the second one.
 let plain = false;
 function hold() {
-  if ($('pausemode').value === 'plain' && heard && audio.getAttribute('src') && !audio.error) {
+  if (heard && audio.getAttribute('src') && !audio.error) {
     clearTimeout(watchdog); hls?.stopLoad(); plain = true; audio.pause(); return;
   }
   detach(); holding = true; audio.loop = true; audio.src = silence;
@@ -262,6 +261,7 @@ function tune(s, step = 0) {
   if (!step) source = queue;
   if (source !== headphoneList) origin = [...source()];
   dir = step; if (!step) fails = 0;
+  if (secure && !/^https:/i.test(s.url) && step) { fails++; if (fails < source().length) { current = s; return hop(step, source); } }
   retries = 0; current = s;
   $('name').textContent = s.name; $('meta').replaceChildren(...about(s));
   document.title = s.name + ' – Радиосёрфер';
@@ -293,7 +293,7 @@ function fail() {
   if (heard || retries) {                       // a station that was playing dropped out: reconnect
     if (retries++ < 3) { say('Связь прервалась, подключаюсь снова…'); const my = token; setTimeout(() => my === token && wanted && start(), 1500 * retries); return; }
   } else if (dir && ++fails < 8 && source().length > 1) { say('Станция молчит, ищу дальше…'); return hop(dir, source); }
-  stopSurf(); stop(); say('Станция не отвечает');
+  stopSurf(); stop(); say(secure && !/^https:/i.test(current.url) ? 'Эта станция играет только в файле для компьютера' : 'Станция не отвечает');
 }
 function stop(full = false) { wanted = false; cutOff = false; token++; full ? release() : hold(); icon(); if (current) say('Пауза'); }
 const resume = () => { if (wanted) return; if (!current) return toggle(); dir = 0; retries = 0; start(); };
@@ -426,7 +426,7 @@ let lastCommand = 0, pausedAt = 0, heardCommands = [];
 const journal = [];
 function note(what) {
   const d = new Date(), t = d.toLocaleTimeString('ru') + '.' + String(d.getMilliseconds()).padStart(3, '0');
-  journal.push(`${t} ${what} | радио: ${wanted ? 'играет' : 'пауза'} | пауза: ${$('pausemode').value === 'plain' ? 'как YouTube' : 'обычная'}`);
+  journal.push(`${t} ${what} | радио: ${wanted ? 'играет' : 'пауза'}`);
   if (journal.length > 60) journal.shift();
   $('log').value = `Версия ${VERSION}\n` + journal.join('\n');
 }
@@ -449,7 +449,7 @@ if ('mediaSession' in navigator) for (const [a, [label, run]] of Object.entries(
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   tab = b.dataset.tab; store.set('tab', tab);
   document.querySelectorAll('nav button').forEach(x => x.setAttribute('aria-pressed', x === b));
-  $('filters').hidden = tab !== 'all' && tab !== 'map'; $('map').hidden = tab !== 'map'; $('favtools').hidden = tab !== 'fav'; render();
+  $('filters').hidden = tab !== 'all' && tab !== 'map'; $('map').hidden = tab !== 'map'; $('favtools').hidden = $('syncbox').hidden = tab !== 'fav'; render();
   if (tab === 'map') globe.open();
 });
 const saveFilters = () => store.set('filters', { country: $('country').value, lang: $('lang').value, order: $('order').value, genre });
@@ -493,7 +493,7 @@ $('export').onclick = () => {
 $('import').onchange = async e => {
   try {
     const got = JSON.parse(await e.target.files[0].text()).filter(s => s && typeof s.id === 'string' && typeof s.name === 'string' && isWeb(s.url));
-    favs = [...favs, ...got.filter(s => !isFav(s))]; store.set('favs', favs); render(); say('Избранное загружено');
+    saveFavs([...favs, ...got.filter(s => !isFav(s))]); render(); say('Избранное загружено');
   } catch { say('Этот файл не подходит'); }
   e.target.value = '';
 };
@@ -516,7 +516,6 @@ addEventListener('resize', () => mark(false));
   const country = f.country ?? 'EU';
   fillCountries(country && country !== 'EU' && !EUROPE.includes(country) ? [country] : []); $('country').value = country; drawQuick();
   $('buds').value = store.get('swipe') === 'fav' ? 'fav' : 'from'; $('buds').onchange = () => store.set('swipe', $('buds').value);
-  $('pausemode').value = store.get('pausekind', 'clip'); $('pausemode').onchange = () => store.set('pausekind', $('pausemode').value);
   $('step').value = store.get('step', '20'); $('vol').value = store.get('vol', 80); audio.volume = $('vol').value / 100;
   drawGenres();
   const last = store.get('last', null);

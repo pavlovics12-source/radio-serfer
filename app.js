@@ -326,7 +326,7 @@ audio.addEventListener('ended', () => { if (wanted) fail(); });
 // Leave the element alone so the phone can hand the sound back; the play button starts the live stream afresh.
 audio.addEventListener('pause', () => {
   if (!wanted || !heard || audio.ended || !audio.getAttribute('src')) return;
-  stopSurf(); clearTimeout(watchdog); wanted = false; cutOff = true; icon(); say('Пауза');
+  stopSurf(); clearTimeout(watchdog); wanted = false; cutOff = true; icon(); say('Пауза'); note('браузер сам остановил звук');
 });
 
 /* ---------- auto surfing ---------- */
@@ -403,13 +403,28 @@ const COMMANDS = {
   play: ['включить', resume], pause: ['пауза', () => wanted ? pause() : resume()], stop: ['стоп', pause],
   nexttrack: ['следующая', () => budStep(1)], previoustrack: ['предыдущая', () => budStep(-1)]
 };
-let lastCommand = 0, heardCommands = [];
+// ... unless it follows within 1.5 s: that is the same gesture reported twice, not a second tap.
+const REPEAT = 1500;
+let lastCommand = 0, pausedAt = 0, heardCommands = [];
+const journal = [];
+function note(what) {
+  const d = new Date(), t = d.toLocaleTimeString('ru') + '.' + String(d.getMilliseconds()).padStart(3, '0');
+  journal.push(`${t} ${what} | радио: ${wanted ? 'играет' : 'пауза'} | режим: ${$('pausemode').value === 'wear' ? 'проба' : 'касание'}`);
+  if (journal.length > 60) journal.shift();
+  $('log').value = 'Версия 7\n' + journal.join('\n');
+}
+$('copylog').onclick = async () => {
+  try { await navigator.clipboard.writeText($('log').value); } catch { $('log').select(); document.execCommand('copy'); }
+  $('copylog').textContent = 'Скопировано'; setTimeout(() => { $('copylog').textContent = 'Скопировать журнал'; }, 2000);
+};
+navigator.mediaDevices?.addEventListener?.('devicechange', () => note('Windows: изменились звуковые устройства'));
 if ('mediaSession' in navigator) for (const [a, [label, run]] of Object.entries(COMMANDS)) try {
   navigator.mediaSession.setActionHandler(a, () => {
-    const now = Date.now(), twice = now - lastCommand < 350; lastCommand = now;   // one tap can arrive twice
+    const now = Date.now(), twice = now - lastCommand < 350 || (a === 'pause' && !wanted && now - pausedAt < REPEAT); lastCommand = now;
     heardCommands = [`${label}${twice ? ' (повтор)' : ''} ${new Date().toLocaleTimeString('ru')}`, ...heardCommands].slice(0, 6);
     $('buddy').textContent = 'Команды с наушников: ' + heardCommands.join(' · ');
-    if (!twice) run();
+    note('наушники: ' + label + (twice ? ' (повтор, пропущено)' : ''));
+    if (!twice) { const was = wanted; run(); if (was && !wanted) pausedAt = now; note('  после команды'); }
   });
 } catch {}
 

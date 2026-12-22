@@ -19,6 +19,7 @@
   <div class="now">
     <h2 id="name">Крутите шкалу</h2>
     <p id="meta">или выберите станцию из списка</p>
+    <button id="where" hidden>Показать на карте</button>
   </div>
   <div class="dialbox"><div id="dial" tabindex="0" role="group" aria-label="Шкала станций"></div><i class="needle"></i></div>
   <div class="controls">
@@ -38,6 +39,7 @@
 <main>
   <nav aria-label="Разделы">
     <button data-tab="all" aria-pressed="true">Станции</button>
+    <button data-tab="map" aria-pressed="false">Карта</button>
     <button data-tab="fav" aria-pressed="false">Избранное <span id="favn"></span></button>
     <button data-tab="hist" aria-pressed="false">Недавние</button>
   </nav>
@@ -60,6 +62,11 @@
       <form id="own"><input id="ownname" placeholder="Название" aria-label="Название" required><input id="ownurl" type="url" placeholder="https://адрес-потока" aria-label="Адрес потока" required><button>Добавить</button></form>
     </details>
   </div>
+  <section id="map" hidden aria-label="Карта станций">
+    <canvas id="globe" tabindex="0" role="img" aria-label="Глобус со станциями. Стрелки поворачивают, плюс и минус меняют масштаб. Список по стране доступен в фильтре."></canvas>
+    <div class="zoom"><button id="zin" aria-label="Приблизить">+</button><button id="zout" aria-label="Отдалить">−</button></div>
+    <p id="mapnote" role="status"></p>
+  </section>
   <ul id="list"></ul>
   <p id="empty" hidden></p>
   <button id="more" hidden>Показать ещё</button>
@@ -72,6 +79,9 @@
   <div class="row"><button type="button" id="gcancel">Отмена</button><button class="main">Сохранить</button></div>
 </form></dialog>
 <audio id="audio" preload="none"></audio>
+<script src="vendor.js"></script>
+<script src="geo.js"></script>
+<script src="map.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

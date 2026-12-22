@@ -48,23 +48,31 @@ const isWeb = u => /^https?:\/\//i.test(u || '');
 const clean = s => ({
   id: s.stationuuid, name: (s.name || '').trim() || 'Без названия', url: s.url_resolved || s.url, hls: !!s.hls,
   cc: s.countrycode || '', tags: (s.tags || '').split(',').map(t => t.trim()).filter(Boolean).slice(0, 3).join(', '),
-  codec: s.codec === 'UNKNOWN' ? '' : s.codec || '', bitrate: s.bitrate || 0
+  codec: s.codec === 'UNKNOWN' ? '' : s.codec || '', bitrate: s.bitrate || 0,
+  ...(Number.isFinite(s.geo_lat) && Number.isFinite(s.geo_long) ? { at: [s.geo_long, s.geo_lat] } : {})
 });
 const describe = s => [countryName(s.cc), s.tags, s.codec && (s.codec + (s.bitrate ? ' ' + s.bitrate + ' кбит/с' : ''))].filter(Boolean).join(' · ');
 
 /* ---------- lists ---------- */
 let tab = 'all', genre = '', all = [], offset = 0, loading = 0;
-const queue = () => tab === 'fav' ? favView() : tab === 'hist' ? hist : all;
+let mapList = [];
+const queue = () => tab === 'map' ? mapList : tab === 'fav' ? favView() : tab === 'hist' ? hist : all;
 
+function filterParams() {
+  const p = { hidebroken: true, order: $('order').value, reverse: $('order').value !== 'random' };
+  if (secure) p.is_https = true;
+  if ($('q').value.trim()) p.name = $('q').value.trim();
+  if ($('country').value && $('country').value !== 'EU') p.countrycode = $('country').value;
+  if ($('lang').value) p.language = $('lang').value;
+  if (genre) p.tag = genre;
+  return p;
+}
 async function load(more = false) {
+  if (!more && tab === 'map') globe.refresh();
   const my = ++loading;
   if (!more) { offset = 0; $('list').setAttribute('aria-busy', 'true'); }
   $('more').disabled = true;
-  const p = { limit: PAGE, offset, hidebroken: true, order: $('order').value, reverse: $('order').value !== 'random' };
-  if (secure) p.is_https = true;
-  if ($('q').value.trim()) p.name = $('q').value.trim();
-  const cc = $('country').value, europe = cc === 'EU';
-  if (cc && !europe) p.countrycode = cc;
+  const p = filterParams(), europe = $('country').value === 'EU';
   // The catalogue filters by one country only, so Europe is picked out of larger worldwide pages.
   const size = europe ? 400 : PAGE; p.limit = size;
   if ($('lang').value) p.language = $('lang').value;
@@ -126,7 +134,7 @@ function render() {
   }));
   $('more').hidden = tab !== 'all' || !$('more').dataset.has;
   const e = $('empty'); e.hidden = q.length > 0;
-  e.textContent = tab === 'fav' ? 'Здесь появятся станции, которые вы отметите сердечком.' : tab === 'hist' ? 'Здесь появятся станции, которые вы слушали.' : failed ? 'Не удалось получить список станций. Проверьте интернет и обновите страницу.' : 'По этим условиям станций нет. Уберите один из фильтров.';
+  e.textContent = tab === 'fav' ? 'Здесь появятся станции, которые вы отметите сердечком.' : tab === 'hist' ? 'Здесь появятся станции, которые вы слушали.' : tab === 'map' ? 'Нажмите на точку, чтобы услышать станции этого места, или на страну, чтобы увидеть её список.' : failed ? 'Не удалось получить список станций. Проверьте интернет и обновите страницу.' : 'По этим условиям станций нет. Уберите один из фильтров.';
   $('favn').textContent = favs.length || '';
   mark(false);
 }
@@ -227,6 +235,7 @@ function tune(s, step = 0) {
   document.title = s.name + ' – Радиосёрфер';
   store.set('last', s);
   mark(); session(); start();
+  $('where').hidden = !s.at && !s.cc; globe.go();
 }
 async function start() {
   const my = ++token, s = current;
@@ -374,7 +383,8 @@ if ('mediaSession' in navigator) for (const [a, f] of [['play', resume], ['pause
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   tab = b.dataset.tab; store.set('tab', tab);
   document.querySelectorAll('nav button').forEach(x => x.setAttribute('aria-pressed', x === b));
-  $('filters').hidden = tab !== 'all'; $('favtools').hidden = tab !== 'fav'; render();
+  $('filters').hidden = tab !== 'all' && tab !== 'map'; $('map').hidden = tab !== 'map'; $('favtools').hidden = tab !== 'fav'; render();
+  if (tab === 'map') globe.open();
 });
 const saveFilters = () => store.set('filters', { country: $('country').value, lang: $('lang').value, order: $('order').value, genre });
 const refilter = () => { saveFilters(); load(); };
@@ -424,6 +434,9 @@ $('own').onsubmit = e => {
   toggleFav({ id: 'own-' + Date.now(), name: $('ownname').value.trim(), url, hls: false, cc: '', tags: '', codec: '', bitrate: 0 }); e.target.reset();
 };
 
+$('where').onclick = () => { document.querySelector('[data-tab=map]').click(); $('map').scrollIntoView({ block: 'center' }); };
+addEventListener('resize', () => mark(false));
+
 /* ---------- start ---------- */
 {
   $('lang').replaceChildren(...LANGS.map(([v, t]) => new Option(t, v)));
@@ -435,7 +448,7 @@ $('own').onsubmit = e => {
   $('step').value = store.get('step', '20'); $('vol').value = store.get('vol', 80); audio.volume = $('vol').value / 100;
   drawGenres();
   const last = store.get('last', null);
-  if (last) { current = last; $('name').textContent = last.name; $('meta').textContent = describe(last); session(); say('Нажмите «Слушать», чтобы продолжить'); }
+  if (last) { current = last; $('name').textContent = last.name; $('meta').textContent = describe(last); $('where').hidden = !last.at && !last.cc; session(); say('Нажмите «Слушать», чтобы продолжить'); }
   if (favs.length && store.get('tab') === 'fav') document.querySelector('[data-tab=fav]').click(); else render();
   load();
   api('countrycodes').then(list => {

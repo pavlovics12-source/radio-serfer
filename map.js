@@ -6,7 +6,7 @@ const globe = (() => {
   const countries = topojson.feature(GEO.world, GEO.world.objects.countries).features;
   const borders = topojson.mesh(GEO.world, GEO.world.objects.countries);
   const proj = d3.geoOrthographic().clipAngle(90).precision(.5), path = d3.geoPath(proj, cx);
-  let W = 0, H = 0, k = 2.4, rot = [-15, -50], pts = [], key = '', moving = false, frame = 0, calm = 0, flight = 0, ask = 0;
+  let W = 0, H = 0, k = 1.7, rot = [-15, -50], pts = [], key = '', moving = false, frame = 0, calm = 0, flight = 0, ask = 0;
 
   // A country's middle is that of its largest piece, so France is not pulled towards Guiana.
   const middles = {};

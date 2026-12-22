@@ -101,8 +101,8 @@ h2{font-size:18px;-webkit-line-clamp:1}
 #meta{margin-top:2px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #expand{position:absolute;right:10px;top:8px;width:48px;height:44px;border:0;background:none;color:#fff;padding:0;z-index:1}#expand svg{width:26px;height:26px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:2.5}
 #tuner.open #expand svg{transform:rotate(180deg)}
-#tuner:not(.open) :is(.dialbox,.extras,#where),#tuner #buddy,#tuner #journal,.extras .buds{display:none}
-.controls{gap:10px}#play{width:60px;height:60px}#play svg{width:28px;height:28px}#surf{padding:0 14px;font-size:15px}
+#tuner:not(.open) :is(.dialbox,.extras,#where,#surf[aria-pressed=false]),#tuner #buddy,#tuner #journal,.extras .buds{display:none}
+.controls{gap:16px}#tuner.open .controls{gap:9px}#play{width:60px;height:60px}#play svg{width:28px;height:28px}#surf{padding:0 14px;font-size:15px}
 .dialbox{margin-block:6px 12px}#dial{height:98px}
 .extras{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-top:12px}.extras label{flex-direction:column;align-items:flex-start;gap:4px}.extras select,#vol{width:100%}#vol{height:36px}
 }

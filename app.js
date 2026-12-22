@@ -238,8 +238,14 @@ const silence = (() => {
   return URL.createObjectURL(new Blob([v.buffer], { type: 'audio/wav' }));
 })();
 let holding = false, holdTimer = 0, cutOff = false;
-const detach = () => { clearTimeout(watchdog); clearTimeout(holdTimer); holding = false; audio.loop = false; if (hls) { hls.destroy(); hls = null; } };
+const detach = () => { clearTimeout(watchdog); clearTimeout(holdTimer); holding = false; plain = false; audio.loop = false; if (hls) { hls.destroy(); hls = null; } };
+// 'plain' mode pauses the station itself, as YouTube does: the headphones see one clean change from playing to paused.
+// Swapping in the silent clip shows them "playing" once more, which may be why they do not resume when put back on.
+let plain = false;
 function hold() {
+  if ($('pausemode').value === 'plain' && heard && audio.getAttribute('src') && !audio.error) {
+    clearTimeout(watchdog); hls?.stopLoad(); plain = true; audio.pause(); return;
+  }
   detach(); holding = true; audio.loop = true; audio.src = silence;
   const rest = () => { if (holding) audio.pause(); };
   audio.play().then(() => { if (holding) { clearTimeout(holdTimer); holdTimer = setTimeout(rest, HOLD); } }).catch(() => {});
@@ -328,7 +334,10 @@ audio.addEventListener('waiting', () => {
   say('Буферизация…'); clearTimeout(watchdog);
   const my = token; watchdog = setTimeout(() => my === token && fail(), 15000);
 });
-audio.addEventListener('error', () => { if (wanted && audio.getAttribute('src') && !hls) fail(); });
+audio.addEventListener('error', () => {
+  // The station closed the connection during a pause; the clip keeps the media controls alive.
+  if (plain && !wanted) { heard = false; note('станция закрыла связь на паузе'); return hold(); }
+  if (wanted && audio.getAttribute('src') && !hls) fail(); });
 audio.addEventListener('ended', () => { if (wanted) fail(); });
 // A pause that did not come from us: a phone call, another player, headphones disconnected.
 // Leave the element alone so the phone can hand the sound back; the play button starts the live stream afresh.
@@ -417,7 +426,7 @@ let lastCommand = 0, pausedAt = 0, heardCommands = [];
 const journal = [];
 function note(what) {
   const d = new Date(), t = d.toLocaleTimeString('ru') + '.' + String(d.getMilliseconds()).padStart(3, '0');
-  journal.push(`${t} ${what} | радио: ${wanted ? 'играет' : 'пауза'}`);
+  journal.push(`${t} ${what} | радио: ${wanted ? 'играет' : 'пауза'} | пауза: ${$('pausemode').value === 'plain' ? 'как YouTube' : 'обычная'}`);
   if (journal.length > 60) journal.shift();
   $('log').value = `Версия ${VERSION}\n` + journal.join('\n');
 }
@@ -507,6 +516,7 @@ addEventListener('resize', () => mark(false));
   const country = f.country ?? 'EU';
   fillCountries(country && country !== 'EU' && !EUROPE.includes(country) ? [country] : []); $('country').value = country; drawQuick();
   $('buds').value = store.get('swipe') === 'fav' ? 'fav' : 'from'; $('buds').onchange = () => store.set('swipe', $('buds').value);
+  $('pausemode').value = store.get('pausekind', 'clip'); $('pausemode').onchange = () => store.set('pausekind', $('pausemode').value);
   $('step').value = store.get('step', '20'); $('vol').value = store.get('vol', 80); audio.volume = $('vol').value / 100;
   drawGenres();
   const last = store.get('last', null);

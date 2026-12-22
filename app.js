@@ -1,0 +1,445 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const audio = $('audio');
+const PAGE = 60;
+const HLS_LIB = 'https://cdn.jsdelivr.net/npm/hls.js@1.7.4/dist/hls.light.min.js';
+const GENRES = [['', 'Все жанры'], ['pop', 'Поп'], ['rock', 'Рок'], ['jazz', 'Джаз'], ['classical', 'Классика'], ['electronic', 'Электроника'], ['ambient', 'Эмбиент'], ['lounge', 'Лаундж'], ['news', 'Новости'], ['talk', 'Разговорное'], ['80s', '80-е'], ['90s', '90-е'], ['hiphop', 'Хип-хоп'], ['soul', 'Соул'], ['blues', 'Блюз'], ['metal', 'Метал'], ['folk', 'Фолк'], ['reggae', 'Регги'], ['chanson', 'Шансон']];
+const LANGS = [['', 'Все языки'], ['russian', 'Русский'], ['english', 'Английский'], ['german', 'Немецкий'], ['french', 'Французский'], ['spanish', 'Испанский'], ['italian', 'Итальянский'], ['portuguese', 'Португальский'], ['ukrainian', 'Украинский'], ['polish', 'Польский'], ['latvian', 'Латышский'], ['lithuanian', 'Литовский'], ['estonian', 'Эстонский'], ['hebrew', 'Иврит'], ['turkish', 'Турецкий'], ['japanese', 'Японский']];
+// 'EU' stands for all of Europe including Russia; it leads the country list, then the priority countries.
+const EUROPE = 'RU DE GB AT CH AL AD BY BE BA BG HR CY CZ DK EE FO FI FR GI GR GG HU IS IE IM IT JE XK LV LI LT LU MT MD MC ME NL MK NO PL PT RO SM RS SK SI ES SE TR UA VA'.split(' ');
+const QUICK = [['EU', 'Вся Европа'], ['RU', 'Россия'], ['DE', 'Германия'], ['GB', 'Великобритания'], ['AT', 'Австрия'], ['CH', 'Швейцария'], ['', 'Весь мир']];
+
+/* ---------- storage ---------- */
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem('radio.' + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('radio.' + k, JSON.stringify(v)); } catch {} }
+};
+let favs = store.get('favs', []), hist = store.get('hist', []);
+const isFav = s => favs.some(f => f.id === s.id);
+// Favourites carry their group names in `g`; a station may be in several groups, and a group exists while it has stations.
+const NOGROUP = '\u0000';
+let group = store.get('group', '');
+const groupsOf = s => Array.isArray(s.g) ? s.g : [];
+const groupNames = () => [...new Set(favs.flatMap(groupsOf))].sort((a, b) => a.localeCompare(b, 'ru'));
+const favView = () => !group ? favs : favs.filter(s => group === NOGROUP ? !groupsOf(s).length : groupsOf(s).includes(group));
+
+/* ---------- station catalogue (Radio Browser) ---------- */
+// A page served over https may not play plain http streams, so ask only for playable ones.
+const secure = location.protocol === 'https:';
+let servers = ['https://de1.api.radio-browser.info', 'https://fi1.api.radio-browser.info', 'https://all.api.radio-browser.info'];
+
+async function api(path, params = {}) {
+  const qs = new URLSearchParams(params).toString();
+  let err;
+  for (const base of [...servers]) {
+    try {
+      const r = await fetch(`${base}/json/${path}${qs ? '?' + qs : ''}`, { signal: AbortSignal.timeout(9000) });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const data = await r.json();
+      servers = [base, ...servers.filter(s => s !== base)];
+      return data;
+    } catch (e) { err = e; }
+  }
+  throw err;
+}
+let regions; try { regions = new Intl.DisplayNames(['ru'], { type: 'region' }); } catch {}
+const countryName = c => { try { return (c && regions?.of(c)) || c || ''; } catch { return c; } };
+const isWeb = u => /^https?:\/\//i.test(u || '');
+const clean = s => ({
+  id: s.stationuuid, name: (s.name || '').trim() || 'Без названия', url: s.url_resolved || s.url, hls: !!s.hls,
+  cc: s.countrycode || '', tags: (s.tags || '').split(',').map(t => t.trim()).filter(Boolean).slice(0, 3).join(', '),
+  codec: s.codec === 'UNKNOWN' ? '' : s.codec || '', bitrate: s.bitrate || 0
+});
+const describe = s => [countryName(s.cc), s.tags, s.codec && (s.codec + (s.bitrate ? ' ' + s.bitrate + ' кбит/с' : ''))].filter(Boolean).join(' · ');
+
+/* ---------- lists ---------- */
+let tab = 'all', genre = '', all = [], offset = 0, loading = 0;
+const queue = () => tab === 'fav' ? favView() : tab === 'hist' ? hist : all;
+
+async function load(more = false) {
+  const my = ++loading;
+  if (!more) { offset = 0; $('list').setAttribute('aria-busy', 'true'); }
+  $('more').disabled = true;
+  const p = { limit: PAGE, offset, hidebroken: true, order: $('order').value, reverse: $('order').value !== 'random' };
+  if (secure) p.is_https = true;
+  if ($('q').value.trim()) p.name = $('q').value.trim();
+  const cc = $('country').value, europe = cc === 'EU';
+  if (cc && !europe) p.countrycode = cc;
+  // The catalogue filters by one country only, so Europe is picked out of larger worldwide pages.
+  const size = europe ? 400 : PAGE; p.limit = size;
+  if ($('lang').value) p.language = $('lang').value;
+  if (genre) p.tag = genre;
+  try {
+    let raw = [], last = 0, at = offset;
+    for (let i = 0; i < (europe ? 5 : 1); i++) {
+      const part = await api('stations/search', { ...p, offset: at });
+      if (my !== loading) return;
+      at += size; last = part.length;
+      raw = raw.concat(europe ? part.filter(s => EUROPE.includes(s.countrycode)) : part);
+      if (last < size || raw.length >= PAGE) break;
+    }
+    const seen = new Set(more ? all.map(s => s.url) : []);
+    const fresh = raw.map(clean).filter(s => isWeb(s.url) && !seen.has(s.url) && seen.add(s.url));
+    all = more ? all.concat(fresh) : fresh;
+    offset = at;
+    $('more').dataset.has = last === size ? '1' : '';
+    failed = false;
+  } catch {
+    if (my !== loading) return;
+    failed = true;
+    if (!more) { all = []; $('more').dataset.has = ''; }
+    say('Каталог не отвечает');
+  }
+  $('more').disabled = false;
+  $('list').removeAttribute('aria-busy');
+  if (tab === 'all') render();
+  if (!current && !failed) say(all.length ? 'Готово к прослушиванию' : 'Ничего не найдено');
+}
+let failed = false;
+
+const heart = '<svg viewBox="0 0 24 24"><path d="M12 20.5 4.2 12.8a5 5 0 0 1 7.1-7.1l.7.7.7-.7a5 5 0 0 1 7.1 7.1z"/></svg>';
+function render() {
+  if (tab === 'fav') drawGroups();
+  const q = queue();
+  $('list').replaceChildren(...q.map((s, i) => {
+    const li = document.createElement('li'); li.dataset.id = s.id;
+    const b = document.createElement('button'); b.className = 'st';
+    const n = document.createElement('b'); n.textContent = s.name;
+    const d = document.createElement('small'); d.textContent = describe(s);
+    b.append(n, d); b.onclick = () => { stopSurf(); tune(queue()[i], 0); };
+    const h = document.createElement('button'); h.className = 'h'; h.innerHTML = heart;
+    h.setAttribute('aria-label', 'Избранное: ' + s.name); h.setAttribute('aria-pressed', isFav(s));
+    h.onclick = () => toggleFav(s);
+    if (tab === 'fav') {
+      d.textContent = [groupsOf(s).join(', '), describe(s)].filter(Boolean).join(' · ');
+      const g = document.createElement('button'); g.className = 'g'; g.textContent = 'Группы';
+      g.setAttribute('aria-label', 'Группы станции ' + s.name); g.onclick = () => editGroups(s.id);
+      li.classList.add('grouped'); li.append(b, g, h);
+    } else li.append(b, h);
+    return li;
+  }));
+  $('dial').replaceChildren(...q.map((s, i) => {
+    const b = document.createElement('button'); b.tabIndex = -1;
+    const t = document.createElement('span'); t.textContent = s.name; b.append(t);
+    b.onclick = () => { if (!dragged) { stopSurf(); tune(queue()[i], 0); } };
+    return b;
+  }));
+  $('more').hidden = tab !== 'all' || !$('more').dataset.has;
+  const e = $('empty'); e.hidden = q.length > 0;
+  e.textContent = tab === 'fav' ? 'Здесь появятся станции, которые вы отметите сердечком.' : tab === 'hist' ? 'Здесь появятся станции, которые вы слушали.' : failed ? 'Не удалось получить список станций. Проверьте интернет и обновите страницу.' : 'По этим условиям станций нет. Уберите один из фильтров.';
+  $('favn').textContent = favs.length || '';
+  mark(false);
+}
+function mark(smooth = true) {
+  const i = current ? queue().findIndex(s => s.id === current.id) : -1;
+  document.querySelectorAll('#list li').forEach((li, k) => li.classList.toggle('on', k === i));
+  [...$('dial').children].forEach((b, k) => b.classList.toggle('on', k === i));
+  const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const x = Math.max(i, 0) * 132;
+  if (Math.abs($('dial').scrollLeft - x) > 2) { userDial = false; $('dial').scrollTo({ left: x, behavior: smooth && !calm ? 'smooth' : 'instant' }); }
+  $('fav').setAttribute('aria-pressed', !!current && isFav(current));
+}
+function toggleFav(s) {
+  if (!s) return;
+  favs = isFav(s) ? favs.filter(f => f.id !== s.id) : [s, ...favs];
+  store.set('favs', favs);
+  if (tab === 'fav') return render();
+  $('favn').textContent = favs.length || '';
+  document.querySelectorAll('#list li').forEach(li => { if (li.dataset.id === s.id) li.lastChild.setAttribute('aria-pressed', isFav(s)); });
+  $('fav').setAttribute('aria-pressed', !!current && isFav(current));
+}
+
+function drawGroups() {
+  const names = groupNames();
+  if (group && !favView().length) { group = ''; store.set('group', ''); }
+  const chips = names.length ? [['', 'Все'], ...names.map(n => [n, n]), ...(favs.some(s => !groupsOf(s).length) ? [[NOGROUP, 'Без группы']] : [])] : [];
+  $('groups').replaceChildren(...chips.map(([v, t]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', v === group);
+    const n = !v ? favs.length : favs.filter(s => v === NOGROUP ? !groupsOf(s).length : groupsOf(s).includes(v)).length;
+    b.textContent = `${t} ${n}`;
+    b.onclick = () => { group = v; store.set('group', v); render(); $('groups').querySelector('[aria-pressed=true]')?.focus(); };
+    return b;
+  }));
+  $('rename').hidden = !group || group === NOGROUP;
+  if ($('rename').hidden || $('newname').dataset.for !== group) { $('rename').open = false; $('newname').value = group === NOGROUP ? '' : group; $('newname').dataset.for = group; }
+}
+let editing = null;
+function editGroups(id) {
+  editing = id; const s = favs.find(f => f.id === id); if (!s) return;
+  $('gtitle').textContent = s.name;
+  const suggest = (s.tags || '').split(', ').filter(Boolean).map(t => t[0].toUpperCase() + t.slice(1));
+  const names = [...new Set([...groupNames(), ...suggest.filter(t => !groupNames().some(n => n.toLowerCase() === t.toLowerCase()))])];
+  $('gchecks').replaceChildren(...names.map(n => {
+    const l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; c.value = n; c.checked = groupsOf(s).includes(n);
+    l.append(c, n); return l;
+  }));
+  $('gnew').value = '';
+  if (!$('gdialog').open) $('gdialog').showModal();
+}
+function saveGroups(change) { favs = favs.map(change); store.set('favs', favs); render(); }
+$('gform').onsubmit = () => {
+  const g = [...$('gchecks').querySelectorAll(':checked')].map(c => c.value), extra = $('gnew').value.trim();
+  if (extra && !g.includes(extra)) g.push(extra);
+  saveGroups(s => s.id === editing ? { ...s, g } : s);
+};
+$('gcancel').onclick = () => $('gdialog').close();
+$('renameform').onsubmit = e => {
+  e.preventDefault(); const to = $('newname').value.trim(), from = group; if (!to) return;
+  group = to; store.set('group', to);
+  saveGroups(s => ({ ...s, g: [...new Set(groupsOf(s).map(n => n === from ? to : n))] }));
+};
+$('ungroup').onclick = () => { const from = group; group = ''; store.set('group', ''); saveGroups(s => ({ ...s, g: groupsOf(s).filter(n => n !== from) })); };
+
+/* ---------- player ---------- */
+let current = null, wanted = false, heard = false, dir = 0, fails = 0, retries = 0, token = 0, hls = null, watchdog = 0;
+const say = t => { $('status').textContent = t; };
+
+// While paused, a silent loop plays in place of the station. Browsers forget a page whose stream was cut,
+// and then the headphones' play button has nothing to resume. After HOLD the loop itself is paused.
+const HOLD = 60 * 60000;
+const silence = (() => {
+  const rate = 8000, n = rate * 10, v = new DataView(new ArrayBuffer(44 + n * 2));
+  const w = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  return URL.createObjectURL(new Blob([v.buffer], { type: 'audio/wav' }));
+})();
+let holding = false, holdTimer = 0, cutOff = false;
+const detach = () => { clearTimeout(watchdog); clearTimeout(holdTimer); holding = false; audio.loop = false; if (hls) { hls.destroy(); hls = null; } };
+function hold() {
+  detach(); holding = true; audio.loop = true; audio.src = silence;
+  audio.play().catch(() => {});
+  holdTimer = setTimeout(() => { if (holding) audio.pause(); }, HOLD);
+}
+function release() { detach(); audio.pause(); audio.removeAttribute('src'); audio.load(); }
+function hlsLib() {
+  return window.Hls ? Promise.resolve() : new Promise((ok, no) => {
+    const s = document.createElement('script'); s.src = HLS_LIB; s.onload = ok; s.onerror = no; document.head.append(s);
+  });
+}
+// step: 0 = picked by hand, 1 / -1 = surfing in that direction (dead stations are skipped)
+function tune(s, step = 0) {
+  if (!s) return;
+  if (!step) source = queue;
+  dir = step; if (!step) fails = 0;
+  retries = 0; current = s;
+  $('name').textContent = s.name; $('meta').textContent = describe(s);
+  document.title = s.name + ' – Радиосёрфер';
+  store.set('last', s);
+  mark(); session(); start();
+}
+async function start() {
+  const my = ++token, s = current;
+  detach(); wanted = true; heard = false; cutOff = false; icon(); say('Настраиваюсь…');
+  watchdog = setTimeout(() => my === token && fail(), 12000);
+  try {
+    const isHls = s.hls || /\.m3u8(\?|$)/i.test(s.url);
+    if (isHls && !audio.canPlayType('application/vnd.apple.mpegurl')) {
+      await hlsLib(); if (my !== token) return;
+      if (!Hls.isSupported()) throw new Error('hls');
+      hls = new Hls(); hls.on(Hls.Events.ERROR, (_, d) => { if (d.fatal && my === token) fail(); });
+      hls.loadSource(s.url); hls.attachMedia(audio);
+    } else audio.src = s.url;
+    await audio.play();
+  } catch (e) {
+    if (my !== token || e.name === 'AbortError') return;
+    if (e.name === 'NotAllowedError') { stop(true); say('Нажмите «Слушать»'); } else fail();
+  }
+}
+function fail() {
+  token++; if (!wanted) return;
+  detach();
+  if (heard || retries) {                       // a station that was playing dropped out: reconnect
+    if (retries++ < 3) { say('Связь прервалась, подключаюсь снова…'); const my = token; setTimeout(() => my === token && wanted && start(), 1500 * retries); return; }
+  } else if (dir && ++fails < 8 && source().length > 1) { say('Станция молчит, ищу дальше…'); return hop(dir, source); }
+  stopSurf(); stop(); say('Станция не отвечает');
+}
+function stop(full = false) { wanted = false; cutOff = false; token++; full ? release() : hold(); icon(); if (current) say('Пауза'); }
+const resume = () => { if (wanted) return; if (!current) return toggle(); dir = 0; retries = 0; start(); };
+const pause = () => { if (wanted) { stopSurf(); stop(); } };
+function toggle() {
+  if (wanted) pause();
+  else if (current) resume();
+  else tune(queue()[0], 1);
+}
+// Headphone buttons can walk the favourites whatever list is on screen.
+let source = queue;
+const headphoneList = () => $('buds').value === 'fav' && favs.length ? (favView().length ? favView() : favs) : queue();
+function hop(step, from = queue) {
+  source = from; const q = from(); if (!q.length) return;
+  const i = current ? q.findIndex(s => s.id === current.id) : -1;
+  tune(q[i < 0 ? 0 : (i + step + q.length) % q.length], step);
+  if (from === queue && tab === 'all' && i > q.length - 6 && $('more').dataset.has && !$('more').disabled) load(true);
+}
+function icon() {
+  $('playicon').setAttribute('d', wanted ? 'M6 6h12v12H6z' : 'M7 4v16l13-8z');
+  $('play').setAttribute('aria-label', wanted ? 'Остановить' : 'Слушать');
+  if ('mediaSession' in navigator) navigator.mediaSession.playbackState = wanted ? 'playing' : 'paused';
+}
+audio.addEventListener('playing', () => {
+  if (cutOff && !wanted) return resume();       // the phone gave the sound back after a call
+  if (!wanted || holding) return;
+  clearTimeout(watchdog); const first = !heard; heard = true; fails = 0; retries = 0;
+  say(surfing ? 'Сёрфинг: в эфире' : 'В эфире');
+  if (!first) return;
+  api('url/' + current.id).catch(() => {});     // counts the listen for the community ranking
+  hist = [current, ...hist.filter(h => h.id !== current.id)].slice(0, 50); store.set('hist', hist);
+  if (surfing) armSurf();
+});
+audio.addEventListener('waiting', () => {
+  if (!wanted || !heard) return;
+  say('Буферизация…'); clearTimeout(watchdog);
+  const my = token; watchdog = setTimeout(() => my === token && fail(), 15000);
+});
+audio.addEventListener('error', () => { if (wanted && audio.getAttribute('src') && !hls) fail(); });
+audio.addEventListener('ended', () => { if (wanted) fail(); });
+// A pause that did not come from us: a phone call, another player, headphones disconnected.
+// Leave the element alone so the phone can hand the sound back; the play button starts the live stream afresh.
+audio.addEventListener('pause', () => {
+  if (!wanted || !heard || audio.ended || !audio.getAttribute('src')) return;
+  stopSurf(); clearTimeout(watchdog); wanted = false; cutOff = true; icon(); say('Пауза');
+});
+
+/* ---------- auto surfing ---------- */
+let surfing = false, surfTimer = 0;
+function armSurf() { clearTimeout(surfTimer); surfTimer = setTimeout(() => surfing && hop(1), $('step').value * 1000); }
+function stopSurf() {
+  clearTimeout(surfTimer); if (!surfing) return;
+  surfing = false; $('surf').setAttribute('aria-pressed', false); $('surf').textContent = 'Сёрфинг';
+  if (wanted && heard) say('В эфире');
+}
+$('surf').onclick = () => {
+  if (surfing) return stopSurf();
+  if (!queue().length) return;
+  surfing = true; $('surf').setAttribute('aria-pressed', true); $('surf').textContent = 'Остаться';
+  if (wanted && heard) { say('Сёрфинг: в эфире'); armSurf(); } else hop(1);
+};
+$('step').onchange = () => { store.set('step', $('step').value); if (surfing && heard) armSurf(); };
+
+/* ---------- dial ---------- */
+let userDial = false, dragged = false, drag = null, settle = 0;
+const dial = $('dial');
+for (const ev of ['touchstart', 'wheel']) dial.addEventListener(ev, () => { userDial = true; }, { passive: true });
+dial.addEventListener('scroll', () => {
+  clearTimeout(settle);
+  settle = setTimeout(() => {
+    if (!userDial || drag) return;
+    userDial = false;
+    const s = queue()[Math.round(dial.scrollLeft / 132)];
+    if (s && s.id !== current?.id) { stopSurf(); fails = 0; source = queue; tune(s, 1); }
+  }, 260);
+});
+dial.addEventListener('pointerdown', e => { dragged = false; if (e.pointerType === 'mouse' && e.button === 0) drag = { x: e.clientX, left: dial.scrollLeft }; });
+addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x;
+  if (Math.abs(dx) > 5) { dragged = true; dial.classList.add('drag'); }
+  if (dragged) dial.scrollLeft = drag.left - dx;
+});
+addEventListener('pointerup', () => {
+  if (!drag) return; drag = null;
+  if (!dragged) return;
+  const i = Math.round(dial.scrollLeft / 132);
+  userDial = true; dial.scrollTo({ left: i * 132, behavior: 'instant' }); dial.classList.remove('drag');
+  dial.dispatchEvent(new Event('scroll')); setTimeout(() => { dragged = false; }, 0);
+});
+
+/* ---------- controls ---------- */
+const step = d => { stopSurf(); fails = 0; hop(d); };
+$('play').onclick = toggle; $('next').onclick = () => step(1); $('prev').onclick = () => step(-1); $('fav').onclick = () => toggleFav(current);
+$('vol').oninput = () => { audio.volume = $('vol').value / 100; store.set('vol', $('vol').value); };
+let sleepAt = 0;
+$('sleep').onchange = () => { sleepAt = +$('sleep').value ? Date.now() + $('sleep').value * 60000 : 0; };
+setInterval(() => {
+  if (!sleepAt) return;
+  const left = sleepAt - Date.now();
+  if (left <= 0) { sleepAt = 0; $('sleep').value = '0'; stopSurf(); stop(true); audio.volume = $('vol').value / 100; say('Таймер сна: выключено'); }
+  else if (left < 20000) audio.volume = $('vol').value / 100 * left / 20000;
+}, 1000);
+$('sleep').addEventListener('change', () => { audio.volume = $('vol').value / 100; });
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input,select,summary')) return;
+  if (e.code === 'Space' && e.target.closest?.('button')) return;
+  const f = { Space: toggle, ArrowRight: () => step(1), ArrowLeft: () => step(-1), KeyF: () => toggleFav(current), KeyS: () => $('surf').click() }[e.code];
+  if (f) { e.preventDefault(); f(); }
+});
+function session() {
+  if (!('mediaSession' in navigator)) return;
+  navigator.mediaSession.metadata = new MediaMetadata({ title: current.name, artist: describe(current), album: 'Радиосёрфер', artwork: secure ? [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png' }] : [] });
+}
+const budStep = d => { stopSurf(); fails = 0; hop(d, headphoneList); };
+if ('mediaSession' in navigator) for (const [a, f] of [['play', resume], ['pause', pause], ['stop', pause], ['nexttrack', () => budStep(1)], ['previoustrack', () => budStep(-1)]]) try { navigator.mediaSession.setActionHandler(a, f); } catch {}
+
+/* ---------- filters and tabs ---------- */
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  tab = b.dataset.tab; store.set('tab', tab);
+  document.querySelectorAll('nav button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  $('filters').hidden = tab !== 'all'; $('favtools').hidden = tab !== 'fav'; render();
+});
+const saveFilters = () => store.set('filters', { country: $('country').value, lang: $('lang').value, order: $('order').value, genre });
+const refilter = () => { saveFilters(); load(); };
+let typing = 0;
+$('q').oninput = () => { clearTimeout(typing); typing = setTimeout(load, 350); };
+$('filters').onsubmit = e => { e.preventDefault(); clearTimeout(typing); load(); };
+for (const id of ['lang', 'order']) $(id).onchange = refilter;
+$('country').onchange = () => { drawQuick(); refilter(); };
+function drawQuick() {
+  $('quick').replaceChildren(...QUICK.map(([v, t]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', v === $('country').value);
+    b.onclick = () => { if (![...$('country').options].some(o => o.value === v)) $('country').add(new Option(t, v)); $('country').value = v; drawQuick(); refilter(); $('quick').querySelector('[aria-pressed=true]').focus(); };
+    return b;
+  }));
+}
+function fillCountries(others = []) {
+  const keep = $('country').value, group = (label, codes) => {
+    const g = document.createElement('optgroup'); g.label = label;
+    g.append(...codes.map(c => [c, countryName(c)]).sort((a, b) => a[1].localeCompare(b[1], 'ru')).map(([v, t]) => new Option(t, v))); return g;
+  };
+  $('country').replaceChildren(new Option('Вся Европа', 'EU'), new Option('Весь мир', ''), group('Европа', EUROPE), group('Другие страны', others));
+  $('country').value = keep;
+}
+$('more').onclick = () => load(true);
+function drawGenres() {
+  $('genres').replaceChildren(...GENRES.map(([v, t]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', v === genre);
+    b.onclick = () => { genre = v; [...$('genres').children].forEach(x => x.setAttribute('aria-pressed', x === b)); refilter(); };
+    return b;
+  }));
+}
+$('export').onclick = () => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(favs, null, 1)], { type: 'application/json' }));
+  a.download = 'radio-favorites.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+$('import').onchange = async e => {
+  try {
+    const got = JSON.parse(await e.target.files[0].text()).filter(s => s && typeof s.id === 'string' && typeof s.name === 'string' && isWeb(s.url));
+    favs = [...favs, ...got.filter(s => !isFav(s))]; store.set('favs', favs); render(); say('Избранное загружено');
+  } catch { say('Этот файл не подходит'); }
+  e.target.value = '';
+};
+$('own').onsubmit = e => {
+  e.preventDefault(); const url = $('ownurl').value.trim();
+  if (!isWeb(url)) return say('Нужен адрес, который начинается с http');
+  if (secure && !/^https:/i.test(url)) return say('Нужен адрес https: браузер не пропустит http');
+  toggleFav({ id: 'own-' + Date.now(), name: $('ownname').value.trim(), url, hls: false, cc: '', tags: '', codec: '', bitrate: 0 }); e.target.reset();
+};
+
+/* ---------- start ---------- */
+{
+  $('lang').replaceChildren(...LANGS.map(([v, t]) => new Option(t, v)));
+  const f = store.get('filters', {});
+  genre = f.genre || ''; $('lang').value = f.lang || ''; $('order').value = f.order || 'clickcount';
+  const country = f.country ?? 'EU';
+  fillCountries(country && country !== 'EU' && !EUROPE.includes(country) ? [country] : []); $('country').value = country; drawQuick();
+  $('buds').value = store.get('buds', 'fav'); $('buds').onchange = () => store.set('buds', $('buds').value);
+  $('step').value = store.get('step', '20'); $('vol').value = store.get('vol', 80); audio.volume = $('vol').value / 100;
+  drawGenres();
+  const last = store.get('last', null);
+  if (last) { current = last; $('name').textContent = last.name; $('meta').textContent = describe(last); session(); say('Нажмите «Слушать», чтобы продолжить'); }
+  if (favs.length && store.get('tab') === 'fav') document.querySelector('[data-tab=fav]').click(); else render();
+  load();
+  api('countrycodes').then(list => {
+    fillCountries([...new Set(list.map(c => c.name))].filter(c => /^[A-Z]{2}$/.test(c) && !EUROPE.includes(c)));
+  }).catch(() => {});
+  if (secure && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}

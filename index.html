@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Радиосёрфер</title>
+<meta name="description" content="Радиостанции всего мира: крутите шкалу, ищите по стране и жанру, сохраняйте любимые.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1636c9">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=Unbounded:wght@600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="tuner">
+  <div class="top"><h1>Радиосёрфер</h1><p id="status" role="status">Загружаю станции…</p></div>
+  <div class="now">
+    <h2 id="name">Крутите шкалу</h2>
+    <p id="meta">или выберите станцию из списка</p>
+  </div>
+  <div class="dialbox"><div id="dial" tabindex="0" role="group" aria-label="Шкала станций"></div><i class="needle"></i></div>
+  <div class="controls">
+    <button id="fav" class="round" aria-label="В избранное" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 20.5 4.2 12.8a5 5 0 0 1 7.1-7.1l.7.7.7-.7a5 5 0 0 1 7.1 7.1z"/></svg></button>
+    <button id="prev" class="round" aria-label="Предыдущая станция"><svg viewBox="0 0 24 24" class="fill"><path d="M19 5v14L8 12zM5 5h2.5v14H5z"/></svg></button>
+    <button id="play" aria-label="Слушать"><svg viewBox="0 0 24 24" class="fill"><path id="playicon" d="M7 4v16l13-8z"/></svg></button>
+    <button id="next" class="round" aria-label="Следующая станция"><svg viewBox="0 0 24 24" class="fill"><path d="M5 5v14l11-7zM16.5 5H19v14h-2.5z"/></svg></button>
+    <button id="surf" aria-pressed="false">Сёрфинг</button>
+  </div>
+  <div class="extras">
+    <label>Кнопки наушников листают <select id="buds"><option value="fav">избранное</option><option value="list">открытый список</option></select></label>
+    <label>Громкость <input id="vol" type="range" min="0" max="100" value="80"></label>
+    <label>Таймер сна <select id="sleep"><option value="0">выключен</option><option value="15">15 минут</option><option value="30">30 минут</option><option value="60">1 час</option><option value="90">1,5 часа</option></select></label>
+    <label>Сёрфинг: по <select id="step"><option value="10">10 секунд</option><option value="20" selected>20 секунд</option><option value="40">40 секунд</option></select></label>
+  </div>
+</header>
+<main>
+  <nav aria-label="Разделы">
+    <button data-tab="all" aria-pressed="true">Станции</button>
+    <button data-tab="fav" aria-pressed="false">Избранное <span id="favn"></span></button>
+    <button data-tab="hist" aria-pressed="false">Недавние</button>
+  </nav>
+  <form id="filters" role="search">
+    <input id="q" type="search" placeholder="Название станции" aria-label="Название станции" autocomplete="off">
+    <select id="country" aria-label="Страна"></select>
+    <select id="lang" aria-label="Язык"></select>
+    <select id="order" aria-label="Порядок"><option value="clickcount">Сначала популярные</option><option value="clicktrend">Набирают слушателей</option><option value="votes">По голосам</option><option value="random">Вперемешку</option></select>
+    <div id="quick" class="chips" role="group" aria-label="Быстрый выбор страны"></div>
+    <div id="genres" class="chips" role="group" aria-label="Жанр"></div>
+  </form>
+  <div id="favtools" hidden>
+    <div id="groups" class="chips" role="group" aria-label="Группы избранного"></div>
+    <details id="rename"><summary>Изменить группу</summary>
+      <form id="renameform"><input id="newname" aria-label="Название группы" required><button>Переименовать</button><button type="button" id="ungroup">Расформировать</button></form>
+    </details>
+    <button id="export">Сохранить в файл</button>
+    <label class="btn">Загрузить из файла<input id="import" type="file" accept="application/json,.json"></label>
+    <details><summary>Добавить свою станцию</summary>
+      <form id="own"><input id="ownname" placeholder="Название" aria-label="Название" required><input id="ownurl" type="url" placeholder="https://адрес-потока" aria-label="Адрес потока" required><button>Добавить</button></form>
+    </details>
+  </div>
+  <ul id="list"></ul>
+  <p id="empty" hidden></p>
+  <button id="more" hidden>Показать ещё</button>
+</main>
+<footer>Каталог станций: <a href="https://www.radio-browser.info/">Radio Browser</a>, открытая база, которую ведёт сообщество.</footer>
+<dialog id="gdialog" aria-labelledby="gtitle"><form id="gform" method="dialog">
+  <h3 id="gtitle"></h3>
+  <div id="gchecks"></div>
+  <label for="gnew">Новая группа</label><input id="gnew" autocomplete="off" placeholder="Например, утренний джаз">
+  <div class="row"><button type="button" id="gcancel">Отмена</button><button class="main">Сохранить</button></div>
+</form></dialog>
+<audio id="audio" preload="none"></audio>
+<script src="app.js"></script>
+</body>
+</html>

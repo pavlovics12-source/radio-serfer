@@ -202,8 +202,9 @@ $('ungroup').onclick = () => { const from = group; group = ''; store.set('group'
 let current = null, wanted = false, heard = false, dir = 0, fails = 0, retries = 0, token = 0, hls = null, watchdog = 0;
 const say = t => { $('status').textContent = t; };
 
-// While paused, a silent loop plays in place of the station. Browsers forget a page whose stream was cut,
-// and then the headphones' play button has nothing to resume. After HOLD the loop itself is paused.
+// A paused station is replaced by a short silent clip that is itself paused. A cut stream would make the browser
+// drop its media controls; a clip that kept playing would make the system report "playing", so the next tap
+// would arrive as another "pause". In 'keep' mode the clip does keep playing, for headphones that need a live sound link.
 const HOLD = 60 * 60000;
 const silence = (() => {
   const rate = 8000, n = rate * 10, v = new DataView(new ArrayBuffer(44 + n * 2));
@@ -216,8 +217,8 @@ let holding = false, holdTimer = 0, cutOff = false;
 const detach = () => { clearTimeout(watchdog); clearTimeout(holdTimer); holding = false; audio.loop = false; if (hls) { hls.destroy(); hls = null; } };
 function hold() {
   detach(); holding = true; audio.loop = true; audio.src = silence;
-  audio.play().catch(() => {});
-  holdTimer = setTimeout(() => { if (holding) audio.pause(); }, HOLD);
+  const rest = () => { if (holding) audio.pause(); };
+  audio.play().then(() => { if (holding) { clearTimeout(holdTimer); holdTimer = setTimeout(rest, $('holdmode').value === 'keep' ? HOLD : 250); } }).catch(() => {});
 }
 function release() { detach(); audio.pause(); audio.removeAttribute('src'); audio.load(); }
 function hlsLib() {
@@ -229,6 +230,7 @@ function hlsLib() {
 function tune(s, step = 0) {
   if (!s) return;
   if (!step) source = queue;
+  if (source !== headphoneList) origin = [...source()];
   dir = step; if (!step) fails = 0;
   retries = 0; current = s;
   $('name').textContent = s.name; $('meta').textContent = describe(s);
@@ -273,7 +275,9 @@ function toggle() {
 }
 // Headphone buttons can walk the favourites whatever list is on screen.
 let source = queue;
-const headphoneList = () => $('buds').value === 'fav' && favs.length ? (favView().length ? favView() : favs) : queue();
+// By default they walk the list the station was opened from.
+let origin = [];
+const headphoneList = () => $('buds').value === 'fav' && favs.length ? (favView().length ? favView() : favs) : origin.length ? origin : queue();
 function hop(step, from = queue) {
   source = from; const q = from(); if (!q.length) return;
   const i = current ? q.findIndex(s => s.id === current.id) : -1;
@@ -377,7 +381,20 @@ function session() {
   navigator.mediaSession.metadata = new MediaMetadata({ title: current.name, artist: describe(current), album: 'Радиосёрфер', artwork: secure ? [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png' }] : [] });
 }
 const budStep = d => { stopSurf(); fails = 0; hop(d, headphoneList); };
-if ('mediaSession' in navigator) for (const [a, f] of [['play', resume], ['pause', pause], ['stop', pause], ['nexttrack', () => budStep(1)], ['previoustrack', () => budStep(-1)]]) try { navigator.mediaSession.setActionHandler(a, f); } catch {}
+// Headphones guess by themselves whether a tap means play or pause, and can guess wrong.
+// So a "pause" that arrives while the radio is already paused turns it back on.
+const COMMANDS = {
+  play: ['включить', resume], pause: ['пауза', () => wanted ? pause() : resume()], stop: ['стоп', pause],
+  nexttrack: ['следующая', () => budStep(1)], previoustrack: ['предыдущая', () => budStep(-1)]
+};
+let lastCommand = 0;
+if ('mediaSession' in navigator) for (const [a, [label, run]] of Object.entries(COMMANDS)) try {
+  navigator.mediaSession.setActionHandler(a, () => {
+    const now = Date.now(); if (now - lastCommand < 350) return; lastCommand = now;   // one tap can arrive twice
+    $('buddy').textContent = `Последняя команда с наушников: ${label}, ${new Date().toLocaleTimeString('ru')}`;
+    run();
+  });
+} catch {}
 
 /* ---------- filters and tabs ---------- */
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
@@ -444,7 +461,8 @@ addEventListener('resize', () => mark(false));
   genre = f.genre || ''; $('lang').value = f.lang || ''; $('order').value = f.order || 'clickcount';
   const country = f.country ?? 'EU';
   fillCountries(country && country !== 'EU' && !EUROPE.includes(country) ? [country] : []); $('country').value = country; drawQuick();
-  $('buds').value = store.get('buds', 'fav'); $('buds').onchange = () => store.set('buds', $('buds').value);
+  $('buds').value = store.get('swipe') === 'fav' ? 'fav' : 'from'; $('buds').onchange = () => store.set('swipe', $('buds').value);
+  $('holdmode').value = store.get('holdmode', 'normal'); $('holdmode').onchange = () => store.set('holdmode', $('holdmode').value);
   $('step').value = store.get('step', '20'); $('vol').value = store.get('vol', 80); audio.volume = $('vol').value / 100;
   drawGenres();
   const last = store.get('last', null);

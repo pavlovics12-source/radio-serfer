@@ -30,11 +30,13 @@
     <button id="surf" aria-pressed="false">Сёрфинг</button>
   </div>
   <div class="extras">
-    <label>Кнопки наушников листают <select id="buds"><option value="fav">избранное</option><option value="list">открытый список</option></select></label>
+    <label>Кнопки наушников листают <select id="buds"><option value="from">список, откуда включена станция</option><option value="fav">только избранное</option></select></label>
     <label>Громкость <input id="vol" type="range" min="0" max="100" value="80"></label>
     <label>Таймер сна <select id="sleep"><option value="0">выключен</option><option value="15">15 минут</option><option value="30">30 минут</option><option value="60">1 час</option><option value="90">1,5 часа</option></select></label>
     <label>Сёрфинг: по <select id="step"><option value="10">10 секунд</option><option value="20" selected>20 секунд</option><option value="40">40 секунд</option></select></label>
+    <label>Пауза с наушников <select id="holdmode"><option value="normal">обычная</option><option value="keep">с удержанием связи</option></select></label>
   </div>
+  <p id="buddy">Команд с наушников пока не было</p>
 </header>
 <main>
   <nav aria-label="Разделы">

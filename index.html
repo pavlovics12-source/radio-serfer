@@ -15,7 +15,7 @@
 </head>
 <body>
 <header id="tuner">
-  <div class="top"><h1>Радиосёрфер</h1><p id="status" role="status" title="Версия 5">Загружаю станции…</p></div>
+  <div class="top"><h1>Радиосёрфер</h1><p id="status" role="status" title="Версия 6">Загружаю станции…</p></div>
   <div class="now">
     <h2 id="name">Крутите шкалу</h2>
     <p id="meta">или выберите станцию из списка</p>
@@ -34,6 +34,7 @@
     <label>Громкость <input id="vol" type="range" min="0" max="100" value="80"></label>
     <label>Таймер сна <select id="sleep"><option value="0">выключен</option><option value="15">15 минут</option><option value="30">30 минут</option><option value="60">1 час</option><option value="90">1,5 часа</option></select></label>
     <label>Сёрфинг: по <select id="step"><option value="10">10 секунд</option><option value="20" selected>20 секунд</option><option value="40">40 секунд</option></select></label>
+    <label>Пауза <select id="pausemode"><option value="tap">касанием (проверена)</option><option value="wear">при снятии наушников (проба)</option></select></label>
   </div>
   <p id="buddy">Команд с наушников пока не было</p>
 </header>
@@ -72,7 +73,7 @@
   <p id="empty" hidden></p>
   <button id="more" hidden>Показать ещё</button>
 </main>
-<footer>Каталог станций: <a href="https://www.radio-browser.info/">Radio Browser</a>, открытая база, которую ведёт сообщество. Версия приложения: 5.</footer>
+<footer>Каталог станций: <a href="https://www.radio-browser.info/">Radio Browser</a>, открытая база, которую ведёт сообщество. Версия приложения: 6.</footer>
 <dialog id="gdialog" aria-labelledby="gtitle"><form id="gform" method="dialog">
   <h3 id="gtitle"></h3>
   <div id="gchecks"></div>

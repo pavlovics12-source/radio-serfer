@@ -216,12 +216,25 @@ const silence = (() => {
   v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
   return URL.createObjectURL(new Blob([v.buffer], { type: 'audio/wav' }));
 })();
+// Trial mode for taking the headphones off: the clip is paused, so the system honestly reports "paused" and the headphones
+// may ask to resume when put back on; the sound link is kept open separately by noise at about -86 dB.
+let link = null;
+function keepLink(on) {
+  if (!on) { link?.suspend().catch(() => {}); return; }
+  if (!link) {
+    link = new AudioContext();
+    const buf = link.createBuffer(1, link.sampleRate * 2, link.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() - .5) * 1e-4;
+    const src = link.createBufferSource(); src.buffer = buf; src.loop = true; src.connect(link.destination); src.start();
+  }
+  link.resume().catch(() => {});
+}
 let holding = false, holdTimer = 0, cutOff = false;
-const detach = () => { clearTimeout(watchdog); clearTimeout(holdTimer); holding = false; audio.loop = false; if (hls) { hls.destroy(); hls = null; } };
+const detach = () => { clearTimeout(watchdog); clearTimeout(holdTimer); holding = false; keepLink(false); audio.loop = false; if (hls) { hls.destroy(); hls = null; } };
 function hold() {
   detach(); holding = true; audio.loop = true; audio.src = silence;
   const rest = () => { if (holding) audio.pause(); };
-  audio.play().then(() => { if (holding) { clearTimeout(holdTimer); holdTimer = setTimeout(rest, HOLD); } }).catch(() => {});
+  audio.play().then(() => { if (holding) { clearTimeout(holdTimer); const wear = $('pausemode').value === 'wear'; if (wear) keepLink(true); holdTimer = setTimeout(rest, wear ? 250 : HOLD); } }).catch(() => {});
 }
 function release() { detach(); audio.pause(); audio.removeAttribute('src'); audio.load(); }
 function hlsLib() {
@@ -393,10 +406,10 @@ const COMMANDS = {
 let lastCommand = 0, heardCommands = [];
 if ('mediaSession' in navigator) for (const [a, [label, run]] of Object.entries(COMMANDS)) try {
   navigator.mediaSession.setActionHandler(a, () => {
-    const now = Date.now(); if (now - lastCommand < 350) return; lastCommand = now;   // one tap can arrive twice
-    heardCommands = [`${label} ${new Date().toLocaleTimeString('ru')}`, ...heardCommands].slice(0, 4);
+    const now = Date.now(), twice = now - lastCommand < 350; lastCommand = now;   // one tap can arrive twice
+    heardCommands = [`${label}${twice ? ' (повтор)' : ''} ${new Date().toLocaleTimeString('ru')}`, ...heardCommands].slice(0, 6);
     $('buddy').textContent = 'Команды с наушников: ' + heardCommands.join(' · ');
-    run();
+    if (!twice) run();
   });
 } catch {}
 
@@ -466,6 +479,7 @@ addEventListener('resize', () => mark(false));
   const country = f.country ?? 'EU';
   fillCountries(country && country !== 'EU' && !EUROPE.includes(country) ? [country] : []); $('country').value = country; drawQuick();
   $('buds').value = store.get('swipe') === 'fav' ? 'fav' : 'from'; $('buds').onchange = () => store.set('swipe', $('buds').value);
+  $('pausemode').value = store.get('pausetrial', 'tap'); $('pausemode').onchange = () => store.set('pausetrial', $('pausemode').value);
   $('step').value = store.get('step', '20'); $('vol').value = store.get('vol', 80); audio.volume = $('vol').value / 100;
   drawGenres();
   const last = store.get('last', null);

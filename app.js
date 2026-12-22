@@ -4,6 +4,8 @@ const audio = $('audio');
 const PAGE = 60;
 const HLS_LIB = 'https://cdn.jsdelivr.net/npm/hls.js@1.7.4/dist/hls.light.min.js';
 const GENRES = [['', 'Все жанры'], ['pop', 'Поп'], ['rock', 'Рок'], ['jazz', 'Джаз'], ['classical', 'Классика'], ['electronic', 'Электроника'], ['ambient', 'Эмбиент'], ['lounge', 'Лаундж'], ['news', 'Новости'], ['talk', 'Разговорное'], ['80s', '80-е'], ['90s', '90-е'], ['hiphop', 'Хип-хоп'], ['soul', 'Соул'], ['blues', 'Блюз'], ['metal', 'Метал'], ['folk', 'Фолк'], ['reggae', 'Регги'], ['chanson', 'Шансон']];
+// Shown at once on a phone; the rest open with a button.
+const TOP_GENRES = ['', 'news', 'pop', 'rock', 'jazz', 'classical', 'electronic', '80s'];
 const LANGS = [['', 'Все языки'], ['russian', 'Русский'], ['english', 'Английский'], ['german', 'Немецкий'], ['french', 'Французский'], ['spanish', 'Испанский'], ['italian', 'Итальянский'], ['portuguese', 'Португальский'], ['ukrainian', 'Украинский'], ['polish', 'Польский'], ['latvian', 'Латышский'], ['lithuanian', 'Литовский'], ['estonian', 'Эстонский'], ['hebrew', 'Иврит'], ['turkish', 'Турецкий'], ['japanese', 'Японский']];
 // 'EU' stands for all of Europe including Russia; it leads the country list, then the priority countries.
 const EUROPE = 'RU DE GB AT CH AL AD BY BE BA BG HR CY CZ DK EE FO FI FR GI GR GG HU IS IE IM IT JE XK LV LI LT LU MT MD MC ME NL MK NO PL PT RO SM RS SK SI ES SE TR UA VA'.split(' ');
@@ -464,12 +466,16 @@ function fillCountries(others = []) {
   $('country').value = keep;
 }
 $('more').onclick = () => load(true);
+let allGenres = false;
 function drawGenres() {
+  const more = document.createElement('button'); more.type = 'button'; more.className = 'phone more'; more.textContent = allGenres ? 'Свернуть' : 'Ещё жанры';
+  more.setAttribute('aria-expanded', allGenres); more.onclick = () => { allGenres = !allGenres; drawGenres(); $('genres').querySelector('.more').focus(); };
   $('genres').replaceChildren(...GENRES.map(([v, t]) => {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', v === genre);
-    b.onclick = () => { genre = v; [...$('genres').children].forEach(x => x.setAttribute('aria-pressed', x === b)); refilter(); };
+    b.classList.toggle('extra', !allGenres && v !== genre && !TOP_GENRES.includes(v));
+    b.onclick = () => { genre = v; drawGenres(); $('genres').querySelector('[aria-pressed=true]').focus({ preventScroll: true }); refilter(); };
     return b;
-  }));
+  }), more);
 }
 $('export').onclick = () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(favs, null, 1)], { type: 'application/json' }));
@@ -489,7 +495,8 @@ $('own').onsubmit = e => {
   toggleFav({ id: 'own-' + Date.now(), name: $('ownname').value.trim(), url, hls: false, cc: '', tags: '', codec: '', bitrate: 0 }); e.target.reset();
 };
 
-$('where').onclick = () => { document.querySelector('[data-tab=map]').click(); $('map').scrollIntoView({ block: 'center' }); };
+$('expand').onclick = () => { const open = $('tuner').classList.toggle('open'); $('expand').setAttribute('aria-expanded', open); mark(false); };
+$('where').onclick = () => { if ($('tuner').classList.contains('open')) $('expand').click(); document.querySelector('[data-tab=map]').click(); $('map').scrollIntoView({ block: 'center' }); };
 addEventListener('resize', () => mark(false));
 
 /* ---------- start ---------- */

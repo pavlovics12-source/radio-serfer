@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-version="9">
+<html lang="ru" data-version="10">
 <head>
 <meta charset="utf-8">
 <title>Радиосёрфер</title>
@@ -14,8 +14,12 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header id="tuner">
+<div id="bar">
   <div class="top"><h1>Радиосёрфер <span id="ver"></span></h1><p id="status" role="status">Загружаю станции…</p></div>
+  <p id="newer" hidden></p>
+</div>
+<header id="tuner">
+  <button id="expand" class="phone" aria-expanded="false" aria-label="Шкала, громкость и таймер"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
   <div class="now">
     <h2 id="name">Крутите шкалу</h2>
     <p id="meta">или выберите станцию из списка</p>
@@ -30,7 +34,7 @@
     <button id="surf" aria-pressed="false">Сёрфинг</button>
   </div>
   <div class="extras">
-    <label>Кнопки наушников листают <select id="buds"><option value="from">список, откуда включена станция</option><option value="fav">только избранное</option></select></label>
+    <label class="buds">Кнопки наушников листают <select id="buds"><option value="from">список, откуда включена станция</option><option value="fav">только избранное</option></select></label>
     <label>Громкость <input id="vol" type="range" min="0" max="100" value="80"></label>
     <label>Таймер сна <select id="sleep"><option value="0">выключен</option><option value="15">15 минут</option><option value="30">30 минут</option><option value="60">1 час</option><option value="90">1,5 часа</option></select></label>
     <label>Сёрфинг: по <select id="step"><option value="10">10 секунд</option><option value="20" selected>20 секунд</option><option value="40">40 секунд</option></select></label>
@@ -40,7 +44,6 @@
     <textarea id="log" readonly rows="8" aria-label="Журнал наушников">Команд пока не было</textarea>
     <button id="copylog">Скопировать журнал</button>
   </details>
-  <p id="newer" hidden></p>
 </header>
 <main>
   <nav aria-label="Разделы">
@@ -54,7 +57,9 @@
     <select id="country" aria-label="Страна"></select>
     <select id="lang" aria-label="Язык"></select>
     <select id="order" aria-label="Порядок"><option value="clickcount">Сначала популярные</option><option value="clicktrend">Набирают слушателей</option><option value="votes">По голосам</option><option value="random">Вперемешку</option></select>
+    <h4 id="lc" class="phone">Страна</h4>
     <div id="quick" class="chips" role="group" aria-label="Быстрый выбор страны"></div>
+    <h4 id="lg" class="phone">Жанр</h4>
     <div id="genres" class="chips" role="group" aria-label="Жанр"></div>
   </form>
   <div id="favtools" hidden>

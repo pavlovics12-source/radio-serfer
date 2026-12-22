@@ -53,6 +53,9 @@ const clean = s => ({
 });
 const describe = s => [countryName(s.cc), s.tags, s.codec && (s.codec + (s.bitrate ? ' ' + s.bitrate + ' кбит/с' : ''))].filter(Boolean).join(' · ');
 
+const about = s => [flag(s.cc), describe(s)];
+const option = (t, v) => { const o = new Option(t, v); o.prepend(flag(v)); return o; };
+
 /* ---------- lists ---------- */
 let tab = 'all', genre = '', all = [], offset = 0, loading = 0;
 let mapList = [];
@@ -113,13 +116,13 @@ function render() {
     const li = document.createElement('li'); li.dataset.id = s.id;
     const b = document.createElement('button'); b.className = 'st';
     const n = document.createElement('b'); n.textContent = s.name;
-    const d = document.createElement('small'); d.textContent = describe(s);
+    const d = document.createElement('small'); d.append(...about(s));
     b.append(n, d); b.onclick = () => { stopSurf(); tune(queue()[i], 0); };
     const h = document.createElement('button'); h.className = 'h'; h.innerHTML = heart;
     h.setAttribute('aria-label', 'Избранное: ' + s.name); h.setAttribute('aria-pressed', isFav(s));
     h.onclick = () => toggleFav(s);
     if (tab === 'fav') {
-      d.textContent = [groupsOf(s).join(', '), describe(s)].filter(Boolean).join(' · ');
+      d.replaceChildren(flag(s.cc), [groupsOf(s).join(', '), describe(s)].filter(Boolean).join(' · '));
       const g = document.createElement('button'); g.className = 'g'; g.textContent = 'Группы';
       g.setAttribute('aria-label', 'Группы станции ' + s.name); g.onclick = () => editGroups(s.id);
       li.classList.add('grouped'); li.append(b, g, h);
@@ -202,16 +205,15 @@ $('ungroup').onclick = () => { const from = group; group = ''; store.set('group'
 let current = null, wanted = false, heard = false, dir = 0, fails = 0, retries = 0, token = 0, hls = null, watchdog = 0;
 const say = t => { $('status').textContent = t; };
 
-// While paused, an inaudible clip plays in place of the station, so for the system and the headphones nothing changes:
+// While paused, a silent clip plays in place of the station, so for the system and the headphones nothing changes:
 // In a test with ACCENTUM Plus on Windows taps worked while sound was flowing, but not after it stopped.
-// The 'pause' command below therefore works as a toggle. In 'normal' mode the clip is paused too, like on ordinary sites.
+// The 'pause' command below therefore works as a toggle.
 const HOLD = 3 * 60 * 60000;
 const silence = (() => {
   const rate = 8000, n = rate * 10, v = new DataView(new ArrayBuffer(44 + n * 2));
   const w = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
   w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
   v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
-  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.random() * 3 - 1.5, true);   // about -90 dB: pure zeros may count as no sound
   return URL.createObjectURL(new Blob([v.buffer], { type: 'audio/wav' }));
 })();
 let holding = false, holdTimer = 0, cutOff = false;
@@ -219,7 +221,7 @@ const detach = () => { clearTimeout(watchdog); clearTimeout(holdTimer); holding 
 function hold() {
   detach(); holding = true; audio.loop = true; audio.src = silence;
   const rest = () => { if (holding) audio.pause(); };
-  audio.play().then(() => { if (holding) { clearTimeout(holdTimer); holdTimer = setTimeout(rest, $('holdmode').value === 'keep' ? HOLD : 250); } }).catch(() => {});
+  audio.play().then(() => { if (holding) { clearTimeout(holdTimer); holdTimer = setTimeout(rest, HOLD); } }).catch(() => {});
 }
 function release() { detach(); audio.pause(); audio.removeAttribute('src'); audio.load(); }
 function hlsLib() {
@@ -234,7 +236,7 @@ function tune(s, step = 0) {
   if (source !== headphoneList) origin = [...source()];
   dir = step; if (!step) fails = 0;
   retries = 0; current = s;
-  $('name').textContent = s.name; $('meta').textContent = describe(s);
+  $('name').textContent = s.name; $('meta').replaceChildren(...about(s));
   document.title = s.name + ' – Радиосёрфер';
   store.set('last', s);
   mark(); session(); start();
@@ -414,17 +416,17 @@ for (const id of ['lang', 'order']) $(id).onchange = refilter;
 $('country').onchange = () => { drawQuick(); refilter(); };
 function drawQuick() {
   $('quick').replaceChildren(...QUICK.map(([v, t]) => {
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', v === $('country').value);
-    b.onclick = () => { if (![...$('country').options].some(o => o.value === v)) $('country').add(new Option(t, v)); $('country').value = v; drawQuick(); refilter(); $('quick').querySelector('[aria-pressed=true]').focus(); };
+    const b = document.createElement('button'); b.type = 'button'; b.append(flag(v), t); b.setAttribute('aria-pressed', v === $('country').value);
+    b.onclick = () => { if (![...$('country').options].some(o => o.value === v)) $('country').add(option(t, v)); $('country').value = v; drawQuick(); refilter(); $('quick').querySelector('[aria-pressed=true]').focus(); };
     return b;
   }));
 }
 function fillCountries(others = []) {
   const keep = $('country').value, group = (label, codes) => {
     const g = document.createElement('optgroup'); g.label = label;
-    g.append(...codes.map(c => [c, countryName(c)]).sort((a, b) => a[1].localeCompare(b[1], 'ru')).map(([v, t]) => new Option(t, v))); return g;
+    g.append(...codes.map(c => [c, countryName(c)]).sort((a, b) => a[1].localeCompare(b[1], 'ru')).map(([v, t]) => option(t, v))); return g;
   };
-  $('country').replaceChildren(new Option('Вся Европа', 'EU'), new Option('Весь мир', ''), group('Европа', EUROPE), group('Другие страны', others));
+  $('country').replaceChildren(option('Вся Европа', 'EU'), new Option('Весь мир', ''), group('Европа', EUROPE), group('Другие страны', others));
   $('country').value = keep;
 }
 $('more').onclick = () => load(true);
@@ -464,11 +466,10 @@ addEventListener('resize', () => mark(false));
   const country = f.country ?? 'EU';
   fillCountries(country && country !== 'EU' && !EUROPE.includes(country) ? [country] : []); $('country').value = country; drawQuick();
   $('buds').value = store.get('swipe') === 'fav' ? 'fav' : 'from'; $('buds').onchange = () => store.set('swipe', $('buds').value);
-  $('holdmode').value = store.get('pausemode', 'keep'); $('holdmode').onchange = () => store.set('pausemode', $('holdmode').value);
   $('step').value = store.get('step', '20'); $('vol').value = store.get('vol', 80); audio.volume = $('vol').value / 100;
   drawGenres();
   const last = store.get('last', null);
-  if (last) { current = last; $('name').textContent = last.name; $('meta').textContent = describe(last); $('where').hidden = !last.at && !last.cc; session(); say('Нажмите «Слушать», чтобы продолжить'); }
+  if (last) { current = last; $('name').textContent = last.name; $('meta').replaceChildren(...about(last)); $('where').hidden = !last.at && !last.cc; session(); say('Нажмите «Слушать», чтобы продолжить'); }
   if (favs.length && store.get('tab') === 'fav') document.querySelector('[data-tab=fav]').click(); else render();
   load();
   api('countrycodes').then(list => {

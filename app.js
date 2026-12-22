@@ -202,15 +202,16 @@ $('ungroup').onclick = () => { const from = group; group = ''; store.set('group'
 let current = null, wanted = false, heard = false, dir = 0, fails = 0, retries = 0, token = 0, hls = null, watchdog = 0;
 const say = t => { $('status').textContent = t; };
 
-// A paused station is replaced by a short silent clip that is itself paused. A cut stream would make the browser
-// drop its media controls; a clip that kept playing would make the system report "playing", so the next tap
-// would arrive as another "pause". In 'keep' mode the clip does keep playing, for headphones that need a live sound link.
-const HOLD = 60 * 60000;
+// While paused, an inaudible clip plays in place of the station, so for the system and the headphones nothing changes:
+// In a test with ACCENTUM Plus on Windows taps worked while sound was flowing, but not after it stopped.
+// The 'pause' command below therefore works as a toggle. In 'normal' mode the clip is paused too, like on ordinary sites.
+const HOLD = 3 * 60 * 60000;
 const silence = (() => {
   const rate = 8000, n = rate * 10, v = new DataView(new ArrayBuffer(44 + n * 2));
   const w = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
   w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
   v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.random() * 3 - 1.5, true);   // about -90 dB: pure zeros may count as no sound
   return URL.createObjectURL(new Blob([v.buffer], { type: 'audio/wav' }));
 })();
 let holding = false, holdTimer = 0, cutOff = false;
@@ -387,11 +388,12 @@ const COMMANDS = {
   play: ['включить', resume], pause: ['пауза', () => wanted ? pause() : resume()], stop: ['стоп', pause],
   nexttrack: ['следующая', () => budStep(1)], previoustrack: ['предыдущая', () => budStep(-1)]
 };
-let lastCommand = 0;
+let lastCommand = 0, heardCommands = [];
 if ('mediaSession' in navigator) for (const [a, [label, run]] of Object.entries(COMMANDS)) try {
   navigator.mediaSession.setActionHandler(a, () => {
     const now = Date.now(); if (now - lastCommand < 350) return; lastCommand = now;   // one tap can arrive twice
-    $('buddy').textContent = `Последняя команда с наушников: ${label}, ${new Date().toLocaleTimeString('ru')}`;
+    heardCommands = [`${label} ${new Date().toLocaleTimeString('ru')}`, ...heardCommands].slice(0, 4);
+    $('buddy').textContent = 'Команды с наушников: ' + heardCommands.join(' · ');
     run();
   });
 } catch {}
@@ -462,7 +464,7 @@ addEventListener('resize', () => mark(false));
   const country = f.country ?? 'EU';
   fillCountries(country && country !== 'EU' && !EUROPE.includes(country) ? [country] : []); $('country').value = country; drawQuick();
   $('buds').value = store.get('swipe') === 'fav' ? 'fav' : 'from'; $('buds').onchange = () => store.set('swipe', $('buds').value);
-  $('holdmode').value = store.get('holdmode', 'normal'); $('holdmode').onchange = () => store.set('holdmode', $('holdmode').value);
+  $('holdmode').value = store.get('pausemode', 'keep'); $('holdmode').onchange = () => store.set('pausemode', $('holdmode').value);
   $('step').value = store.get('step', '20'); $('vol').value = store.get('vol', 80); audio.volume = $('vol').value / 100;
   drawGenres();
   const last = store.get('last', null);

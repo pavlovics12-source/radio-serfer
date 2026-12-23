@@ -105,9 +105,10 @@ li .st{grid-template-columns:minmax(0,1fr)}
 .top{align-items:center;gap:10px}h1{white-space:nowrap;font-size:15px}.sub{display:block;margin-top:4px;line-height:1}#ver{font-size:13px;margin-left:0}#status{margin-left:auto}#status{font-size:13px;line-height:1.25}
 h2{font-size:18px;-webkit-line-clamp:1}
 #meta{margin-top:2px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#expand{position:absolute;right:10px;top:8px;width:48px;height:44px;border:0;background:none;color:#fff;padding:0;z-index:1}#expand svg{width:26px;height:26px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:2.5}
+#tuner.open{max-height:calc(94dvh/var(--z,1));overflow-y:auto;overscroll-behavior:contain}
+#expand{position:sticky;float:right;top:0;margin:-2px 10px -44px 0;width:48px;height:44px;border:0;border-radius:22px;background:var(--blue);color:#fff;padding:0;z-index:2}#expand svg{width:26px;height:26px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:2.5}
 #tuner.open #expand svg{transform:rotate(180deg)}
-#tuner:not(.open) :is(.dialbox,.extras,#where,#surf[aria-pressed=false]),#tuner #buddy,#tuner #journal,.extras .buds{display:none}
+#tuner:not(.open) :is(.dialbox,.extras,#where,#surf[aria-pressed=false]),#tuner:not(.open) #journal,#tuner #buddy,.extras .buds{display:none}
 .controls{gap:16px}#tuner.open .controls{gap:9px}#play{width:60px;height:60px}#play svg{width:28px;height:28px}#surf{padding:0 14px;font-size:15px}
 .dialbox{margin-block:6px 12px}#dial{height:98px}
 .extras{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-top:12px}.extras label{flex-direction:column;align-items:flex-start;gap:4px}.extras select,#vol{width:100%}.extras :is(#tell,#voicepick){width:auto;max-width:100%}.alarm span{flex-wrap:wrap}#vol{height:36px}.alarm{flex-direction:column;align-items:flex-start;gap:4px}.alarm label{min-height:0}#alarmnote,#tellnote{grid-column:1/-1;text-align:left}.alarm{grid-column:1/-1}

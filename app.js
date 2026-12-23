@@ -264,7 +264,7 @@ function tune(s, step = 0) {
   if (!step) source = queue;
   if (source !== headphoneList) origin = [...source()];
   dir = step; if (!step) fails = 0;
-  hushVoice(); clearTimeout(surfTimer);         // the next station gets its own full time on air
+  tunedAt = Date.now(); hushVoice(); clearTimeout(surfTimer);   // the next station gets its own full time on air
   if (secure && !/^https:/i.test(s.url) && step) { fails++; if (fails < source().length) { current = s; return hop(step, source); } }
   retries = 0; current = s;
   $('name').textContent = s.name; $('meta').replaceChildren(...about(s));
@@ -288,7 +288,7 @@ async function start() {
     await audio.play();
   } catch (e) {
     if (my !== token || e.name === 'AbortError') return;
-    if (e.name === 'NotAllowedError') { stop(true); say(T('Нажмите «Слушать»')); } else fail();
+    if (e.name === 'NotAllowedError') { note(T('браузер не дал включить звук')); stop(true); say(T('Нажмите «Слушать»')); } else fail();
   }
 }
 function fail() {
@@ -326,7 +326,7 @@ function icon() {
   if ('mediaSession' in navigator) navigator.mediaSession.playbackState = wanted ? 'playing' : 'paused';
 }
 audio.addEventListener('playing', () => {
-  if (cutOff && !wanted) return resume();       // the phone gave the sound back after a call
+  if (cutOff && !wanted) { const again = surfCut; surfCut = false; resume(); if (again) surfOn(); return; }   // the phone gave the sound back after a call
   if (!wanted || holding) return;
   clearTimeout(watchdog); const first = !heard; heard = true; fails = 0; retries = 0;
   say(surfing ? T('Сёрфинг: в эфире') : T('В эфире'));
@@ -349,12 +349,15 @@ audio.addEventListener('ended', () => { if (wanted) fail(); });
 // Leave the element alone so the phone can hand the sound back; the play button starts the live stream afresh.
 audio.addEventListener('pause', () => {
   if (!wanted || !heard || audio.ended || !audio.getAttribute('src')) return;
-  if (Date.now() - unmutedAt < 1000) { unmutedAt = 0; return void audio.play().catch(() => pause()); }   // Safari may pause a radio that gets its sound back
-  if (talking && !cutByTalk) { cutByTalk = true; return; }   // on some phones the voice itself pauses the radio: go on after it
+  // On phones the voice itself may pause the radio, also a moment after it has finished: go on after it.
+  if (talking) { if (!cutByTalk) note(T('голос остановил радио')); cutByTalk = true; return; }
+  if (surfing && Date.now() - talkedAt < 1500) { setTimeout(goOn, 300); return; }
+  surfCut = surfing;
   stopSurf(); clearTimeout(watchdog); wanted = false; cutOff = true; icon(); say(T('Пауза')); note(T('браузер сам остановил звук'));
 });
 
 /* ---------- auto surfing ---------- */
+let surfCut = false, tunedAt = 0;               // surfCut: a call or another sound broke the surfing off
 let surfing = false, surfTimer = 0, surfTab = 'all', surfRoute = [];
 // Surfing keeps to the list it was started from, so looking at the map or another tab does not end it.
 // History is walked as it was at the start: every station heard moves to its top.
@@ -376,13 +379,19 @@ function spoken(name) {
 }
 // iPhones and iPads do not let a page change the volume, so there the radio falls silent while the voice speaks.
 const canLower = (() => { const a = new Audio(); a.volume = .5; return a.volume === .5; })();
-let unmutedAt = 0;
+let talkedAt = 0;
+// The radio goes on after the voice, whoever paused it meanwhile; if the browser will not continue the stream, it is opened again.
+function goOn() {
+  if (!wanted || !heard || talking || !audio.paused || !audio.getAttribute('src')) return;
+  note(T('радио стояло после голоса, продолжаю'));
+  const my = token; audio.play().catch(e => { if (my === token && wanted && e.name !== 'AbortError') start(); });
+}
 function lower() { if (canLower) audio.volume = $('vol').value / 400; else audio.muted = true; }
 function hushVoice() {
   clearTimeout(talkTimer); if (!talking) return;
   talking = 0; talkId++; voice.cancel(); if (!rang) audio.volume = $('vol').value / 100;
-  if (audio.muted) { audio.muted = false; unmutedAt = Date.now(); }
-  if (cutByTalk) { cutByTalk = false; if (wanted) audio.play().catch(() => {}); }
+  audio.muted = false;
+  cutByTalk = false; talkedAt = Date.now(); goOn(); setTimeout(goOn, 1200);
 }
 // Browsers do not tell a voice's sex or quality, only its name. Natural female voices come first, then those kept on the device:
 // a phone may list voices that are not installed.
@@ -408,7 +417,7 @@ function talk(lines, report = () => {}, delay = 0, plainTry = false) {
   const my = ++talkId; let started = false; talking = lines.length; lower();
   const failed = why => {
     if (my !== talkId) return;
-    note(T('голос: ') + why); hushVoice(); if (!plainTry) talk(lines, report, 0, true); else report(false, why);
+    note(T('голос: ') + why); hushVoice(); if (!plainTry) talk(lines, report, 300, true); else report(false, why);
   };
   const done = () => { if (my === talkId && --talking <= 0) { talking = 1; hushVoice(); report(true); } };
   phrases = lines.map(([t, l]) => {
@@ -424,9 +433,15 @@ function talk(lines, report = () => {}, delay = 0, plainTry = false) {
   const go = () => { if (my === talkId) { voice.resume(); phrases.forEach(u => voice.speak(u)); } };
   const wait = Math.max(delay, busy ? 150 : 0);
   if (wait) setTimeout(go, wait); else go();    // Chrome loses a phrase given right after cancel()
-  talkTimer = setTimeout(() => failed('no start'), 3500 + wait);
+  const begun = () => {                         // some phones speak without reporting the start
+    if (my !== talkId || started) return;
+    if (!voice.speaking || voice.pending && !plainTry && Date.now() - asked < 5500 + wait) { if (voice.pending && Date.now() - asked < 5500 + wait) talkTimer = setTimeout(begun, 1000); else failed('no start'); return; }
+    started = true; talkTimer = setTimeout(() => { hushVoice(); report(true); }, 9000);
+  };
+  const asked = Date.now(); talkTimer = setTimeout(begun, 3500 + wait);
 }
-const tellOn = () => voice && $('tell').value === '1' && !(sleepAt && sleepAt - Date.now() < 30000);
+// A locked iPhone does not speak, and silencing the radio there would let it put the whole page to sleep.
+const tellOn = () => voice && !(document.hidden && !canLower) && $('tell').value === '1' && !(sleepAt && sleepAt - Date.now() < 30000);
 function linesFor(s) {
   const name = spoken(s.name), script = SCRIPTS.find(([r]) => r.test(name))?.[1] || 'en';
   // Without a voice for the name's alphabet only the country is said.
@@ -449,14 +464,24 @@ $('telltest').onclick = () => {
 
 function stopSurf() {
   clearTimeout(surfTimer); hushVoice(); if (!surfing) return;
-  surfing = false; $('surf').setAttribute('aria-pressed', false); $('surf').textContent = T('Сёрфинг');
+  surfing = false; letSleep(); $('surf').setAttribute('aria-pressed', false); $('surf').textContent = T('Сёрфинг');
   if (wanted && heard) say(T('В эфире'));
 }
+function surfOn() {
+  fails = 0; surfing = true; tunedAt = Date.now(); keepAwake(); $('surf').setAttribute('aria-pressed', true); $('surf').textContent = T('Остаться');
+}
+// Whatever holds a station up, surfing does not stay on it for good.
+function guardSurf() {
+  if (!surfing || surfList().length < 2 || Date.now() - tunedAt < $('step').value * 1000 + 45000) return;
+  note(T('сёрфинг застрял, иду дальше')); hop(1, surfList);
+}
+setInterval(guardSurf, 5000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!canLower) hushVoice(); } else { goOn(); guardSurf(); } });
 $('surf').onclick = () => {
   if (surfing) return stopSurf();
   surfTab = queue().length ? tab : 'all'; surfRoute = [...listOf(surfTab)];
   if (!surfRoute.length) return;
-  fails = 0; surfing = true; $('surf').setAttribute('aria-pressed', true); $('surf').textContent = T('Остаться');
+  surfOn();
   if (wanted && heard) { say(T('Сёрфинг: в эфире')); armSurf(); announce(current, 0); }
   else { hop(1, surfList); if (tellOn()) talk([[T('Сёрфинг'), LANG]]); }   // iPhones allow the voice only once it has spoken on a tap
 };
@@ -517,14 +542,16 @@ function setAlarm(at) {
   alarmAt = at; store.set('alarmAt', at);
   $('alarmset').textContent = at ? T('Выключить') : T('Включить'); $('alarmset').setAttribute('aria-pressed', !!at);
   $('bell').hidden = $('alarmnote').hidden = !at;
-  if (!at) { if (!rang) keeper.pause(); return; }
+  if (!at) return letSleep();
   const min = Math.round((at - Date.now()) / 60000);
   $('bell').textContent = '⏰ ' + hhmm(at);
   $('alarmnote').textContent = T('Зазвонит в {0}, через {1}. Не закрывайте Радиосёрфер и не выключайте звук на устройстве.', hhmm(at), min >= 60 ? T('{0} ч {1} мин', Math.floor(min / 60), min % 60) : T('{0} мин', min));
   keeper.src = hum; keepAwake();
 }
 // After a reload the browser allows sound only once the page has been touched.
-const keepAwake = () => { if (alarmAt && keeper.paused) keeper.play().catch(() => {}); };
+// Surfing needs it too: between two stations there is no sound, and a phone with its screen off would put the page to sleep.
+const keepAwake = () => { if ((alarmAt || surfing) && keeper.paused) { if (!keeper.src) keeper.src = hum; keeper.play().catch(() => {}); } };
+const letSleep = () => { if (!alarmAt && !surfing && !rang) keeper.pause(); };
 addEventListener('pointerup', keepAwake); document.addEventListener('visibilitychange', () => { if (!document.hidden) { keepAwake(); alarmTick(); } });
 $('alarmset').onclick = () => {
   if (alarmAt) return setAlarm(0);
@@ -542,7 +569,7 @@ function ring() {
   $('ring').returnValue = ''; if (!$('ring').open) $('ring').showModal();
   if (!(wanted && heard)) { audio.volume = $('vol').value / 1000; stopSurf(); source = queue; fails = 0; tune(current || favs[0] || queue()[0], 1); }
 }
-function hush() { if (!rang) return; rang = 0; if (!alarmAt) keeper.pause(); audio.volume = $('vol').value / 100; if ($('ring').open) $('ring').close('go'); }
+function hush() { if (!rang) return; rang = 0; if (keeper.src === beep) { keeper.src = hum; if (surfing) keepAwake(); } letSleep(); audio.volume = $('vol').value / 100; if ($('ring').open) $('ring').close('go'); }
 $('ring').addEventListener('close', () => {
   if (!rang) return;
   const answer = $('ring').returnValue; hush();
@@ -562,7 +589,7 @@ function alarmTick() {
   const need = now - lastSound > QUIET && now - rang < LATE, on = keeper.src === beep && !keeper.paused;
   if (need && !on) { keeper.src = beep; keeper.play().catch(() => {}); } else if (!need && on) keeper.pause();
 }
-setInterval(alarmTick, 1000); keeper.addEventListener('timeupdate', alarmTick);
+setInterval(alarmTick, 1000); keeper.addEventListener('timeupdate', () => { alarmTick(); guardSurf(); });
 
 addEventListener('keydown', e => {
   if ($('ring').open) return;
@@ -585,13 +612,17 @@ const COMMANDS = {
 // ... unless it follows within 1.5 s: that is the same gesture reported twice, not a second tap.
 const REPEAT = 1500;
 let lastCommand = 0, pausedAt = 0, heardCommands = [];
-const journal = [];
+const journal = store.get('journal', []);        // kept over a reload: the page may have been thrown out of memory
 function note(what) {
   const d = new Date(), t = d.toLocaleTimeString(LOCALE) + '.' + String(d.getMilliseconds()).padStart(3, '0');
   journal.push(T('{0} {1} | радио: {2}', t, what, wanted ? T('играет') : T('пауза')));
-  if (journal.length > 60) journal.shift();
-  $('log').value = T('Версия {0}', VERSION) + '\n' + journal.join('\n');
+  while (journal.length > 80) journal.shift();
+  store.set('journal', journal); drawJournal();
 }
+function drawJournal() {
+  $('log').value = T('Версия {0}', VERSION) + '\n' + navigator.userAgent + '\n' + (voice ? voicesFor(LANG).slice(0, 6).map(v => v.name).join(', ') + '\n' : '') + journal.join('\n');
+}
+$('journal').addEventListener('toggle', drawJournal);
 $('copylog').onclick = async () => {
   try { await navigator.clipboard.writeText($('log').value); } catch { $('log').select(); document.execCommand('copy'); }
   $('copylog').textContent = T('Скопировано'); setTimeout(() => { $('copylog').textContent = T('Скопировать журнал'); }, 2000);

@@ -24,6 +24,7 @@ $('check').onclick = async () => {
   say('Проверяю…');
   try {
     const j = await (await fetch(url.origin + '/')).json(); if (!j.ok) throw 0;
+    if (!(j.version >= 2)) return say('Там пока прежняя программа. Скопируй новую в шаге 1, вставь её в шаге 4 и нажми Deploy.');
     say('Работает! Пришли этот адрес Claude: ' + url.origin);
   } catch { say('Пока не отвечает. Подожди минуту и проверь ещё раз. Если не поможет, проверь, что после вставки программы нажато Deploy, или пришли Claude снимок экрана.'); }
 };

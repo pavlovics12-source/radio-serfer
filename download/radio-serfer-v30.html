@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-version="29">
+<html lang="ru" data-version="30">
 <head>
 <meta charset="utf-8">
 <title>Радиосёрфер</title>
@@ -2789,10 +2789,10 @@ var qrcode = function() {
 // What is playing now. Only some stations tell a web page:
 //  - Zeno.FM, laut.fm and Triton (streamtheworld.com) have an open address for it;
 //  - others put the title into the sound itself (ICY), and a page may read it if the server allows (CORS);
-//  - for the rest there is our own small relay on Cloudflare (relay/worker.js). While RELAY is empty they show no title.
+//  - for the rest there is our own small relay on Cloudflare (relay/worker.js).
 // The title is read over a connection of its own that is dropped as soon as the title is found; the player is not touched.
 const songs = (() => {
-  const RELAY = '';
+  const RELAY = 'https://green-poetry-2189.pavlovics12.workers.dev/';
   const VISIBLE = 30000, HIDDEN = 60000, LIMIT = 160000;   // LIMIT: bytes read in search of a title
   const refused = new Set();                               // servers that do not let the page in, until it is reloaded
   let run = 0, timer = 0, stopper = null, events = null;

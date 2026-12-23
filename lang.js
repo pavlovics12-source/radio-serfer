@@ -18,7 +18,7 @@ const EN = {
   'Слушать': 'Listen', 'Остановить': 'Stop', 'Следующая станция': 'Next station', 'Сёрфинг': 'Surf', 'Остаться': 'Stay here',
   'Кнопки наушников листают': 'Headphone buttons browse', 'список, откуда включена станция': 'the list the station came from', 'только избранное': 'favourites only',
   'Громкость': 'Volume', 'Таймер сна': 'Sleep timer', 'выключен': 'off', '15 минут': '15 minutes', '30 минут': '30 minutes', '1 час': '1 hour', '1,5 часа': '1.5 hours',
-  'Сёрфинг: по': 'Surfing: every', '10 секунд': '10 seconds', '20 секунд': '20 seconds', '40 секунд': '40 seconds',
+  'Сёрфинг: по': 'Surfing: every', 'Называть станции': 'Say station names', 'в сёрфинге': 'while surfing', 'не называть': 'never', '10 секунд': '10 seconds', '20 секунд': '20 seconds', '40 секунд': '40 seconds',
   'Будильник': 'Alarm', 'Включить': 'Turn on', 'Выключить': 'Turn off', 'Слушать радио': 'Listen to the radio', 'Ещё 10 минут': '10 more minutes', 'Будильник, ': 'Alarm, ',
   'Зазвонит в {0}, через {1}. Не закрывайте Радиосёрфер и не выключайте звук на устройстве.': 'Rings at {0}, in {1}. Keep Radio Surfer open and the sound on your device turned on.',
   '{0} ч {1} мин': '{0} h {1} min', '{0} мин': '{0} min', 'Будильник на {0} пропущен: приложение спало': 'The {0} alarm was missed: the app was asleep',

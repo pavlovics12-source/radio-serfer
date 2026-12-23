@@ -264,7 +264,7 @@ function tune(s, step = 0) {
   if (!step) source = queue;
   if (source !== headphoneList) origin = [...source()];
   dir = step; if (!step) fails = 0;
-  clearTimeout(surfTimer);                      // the next station gets its own full time on air
+  hushVoice(); clearTimeout(surfTimer);         // the next station gets its own full time on air
   if (secure && !/^https:/i.test(s.url) && step) { fails++; if (fails < source().length) { current = s; return hop(step, source); } }
   retries = 0; current = s;
   $('name').textContent = s.name; $('meta').replaceChildren(...about(s));
@@ -333,7 +333,7 @@ audio.addEventListener('playing', () => {
   if (!first) return;
   api('url/' + current.id).catch(() => {});     // counts the listen for the community ranking
   hist = [current, ...hist.filter(h => h.id !== current.id)].slice(0, 50); store.set('hist', hist);
-  if (surfing) armSurf();
+  if (surfing) { armSurf(); announce(current); }
 });
 audio.addEventListener('waiting', () => {
   if (!wanted || !heard) return;
@@ -349,6 +349,7 @@ audio.addEventListener('ended', () => { if (wanted) fail(); });
 // Leave the element alone so the phone can hand the sound back; the play button starts the live stream afresh.
 audio.addEventListener('pause', () => {
   if (!wanted || !heard || audio.ended || !audio.getAttribute('src')) return;
+  if (talking && !cutByTalk) { cutByTalk = true; return; }   // on some phones the voice itself pauses the radio: go on after it
   stopSurf(); clearTimeout(watchdog); wanted = false; cutOff = true; icon(); say(T('Пауза')); note(T('браузер сам остановил звук'));
 });
 
@@ -361,8 +362,43 @@ function surfList() {
   return surfRoute;
 }
 function armSurf() { clearTimeout(surfTimer); surfTimer = setTimeout(() => surfing && hop(1, surfList), $('step').value * 1000); }
+
+// While surfing, the device's own voice says the station and its country over the lowered radio. Free, no service of ours involved.
+const voice = window.speechSynthesis;
+let talking = 0, talkTimer = 0, talkId = 0, cutByTalk = false;
+const SCRIPTS = [[/\p{Script=Cyrillic}/u, 'ru'], [/\p{Script=Hebrew}/u, 'he'], [/\p{Script=Arabic}/u, 'ar'], [/\p{Script=Greek}/u, 'el'], [/[\p{Script=Hiragana}\p{Script=Katakana}]/u, 'ja'], [/\p{Script=Han}/u, 'zh'], [/\p{Script=Hangul}/u, 'ko']];
+// "- # TOP 100 CHARTS --- DJ MIXES || ..." is read as "TOP 100 CHARTS DJ MIXES".
+function spoken(name) {
+  const words = s => s.replace(/https?:\S+/gi, ' ').replace(/[^\p{L}\p{N}\p{M}'’&.,+]+/gu, ' ').replace(/^[\s.,'+&]+|\s+$/g, '');
+  const text = name.split('|').map(words).find(Boolean) || '';
+  return text.length > 50 ? text.slice(0, 51).replace(/\s+\S*$/, '').slice(0, 50) : text;
+}
+function hushVoice() {
+  clearTimeout(talkTimer); if (!talking) return;
+  talking = 0; talkId++; voice.cancel(); if (!rang) audio.volume = $('vol').value / 100;
+  if (cutByTalk) { cutByTalk = false; if (wanted) audio.play().catch(() => {}); }
+}
+function announce(s) {
+  if (!voice || $('tell').value !== '1' || (sleepAt && sleepAt - Date.now() < 30000)) return;
+  hushVoice();
+  const name = spoken(s.name), script = SCRIPTS.find(([r]) => r.test(name))?.[1] || 'en', voices = voice.getVoices();
+  const has = l => voices.find(v => v.lang.toLowerCase().startsWith(l));
+  // Without a voice for the name's alphabet only the country is said.
+  const lines = [[name, !voices.length || has(script) ? script : script === 'en' ? LANG : ''], [countryName(s.cc), LANG]].filter(([t, l]) => t && l);
+  if (!lines.length) return;
+  const my = ++talkId; talking = lines.length; audio.volume = $('vol').value / 400;
+  const done = () => { if (my === talkId && --talking <= 0) { talking = 1; hushVoice(); } };
+  for (const [t, l] of lines) {
+    const u = new SpeechSynthesisUtterance(t); u.lang = { en: 'en-GB', ru: 'ru-RU' }[l] || l; const v = has(l); if (v) u.voice = v;
+    u.volume = Math.max($('vol').value / 100, .3); u.onend = u.onerror = done; voice.speak(u);
+  }
+  talkTimer = setTimeout(hushVoice, 9000);      // some browsers never report the end
+}
+if (!voice) $('tellbox').hidden = true; else voice.getVoices();
+$('tell').onchange = () => { store.set('tell', $('tell').value); if ($('tell').value !== '1') hushVoice(); };
+
 function stopSurf() {
-  clearTimeout(surfTimer); if (!surfing) return;
+  clearTimeout(surfTimer); hushVoice(); if (!surfing) return;
   surfing = false; $('surf').setAttribute('aria-pressed', false); $('surf').textContent = T('Сёрфинг');
   if (wanted && heard) say(T('В эфире'));
 }
@@ -370,6 +406,7 @@ $('surf').onclick = () => {
   if (surfing) return stopSurf();
   surfTab = queue().length ? tab : 'all'; surfRoute = [...listOf(surfTab)];
   if (!surfRoute.length) return;
+  if (voice && $('tell').value === '1') { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; voice.speak(u); }   // iPhones allow the voice only after a tap
   fails = 0; surfing = true; $('surf').setAttribute('aria-pressed', true); $('surf').textContent = T('Остаться');
   if (wanted && heard) { say(T('Сёрфинг: в эфире')); armSurf(); } else hop(1, surfList);
 };
@@ -591,7 +628,7 @@ addEventListener('resize', () => mark(false));
   const country = f.country ?? 'EU';
   fillCountries(country && country !== 'EU' && !EUROPE.includes(country) ? [country] : []); $('country').value = country; drawQuick();
   $('buds').value = store.get('swipe') === 'fav' ? 'fav' : 'from'; $('buds').onchange = () => store.set('swipe', $('buds').value);
-  $('step').value = store.get('step', '20'); $('vol').value = store.get('vol', 80); audio.volume = $('vol').value / 100;
+  $('tell').value = store.get('tell', '1'); $('step').value = store.get('step', '20'); $('vol').value = store.get('vol', 80); audio.volume = $('vol').value / 100;
   drawGenres();
   $('alarm').value = store.get('alarm', '07:30'); if (store.get('alarmAt', 0)) setAlarm(store.get('alarmAt', 0));
   const last = store.get('last', null);

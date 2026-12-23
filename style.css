@@ -37,7 +37,7 @@ h2{font:600 clamp(26px,5.4vw,50px)/1.12 Unbounded,system-ui,sans-serif;margin:0;
 #surf[aria-pressed=true]{background:#fff;color:var(--blue)}
 .extras{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 24px;margin-top:16px;font-size:14px}
 .extras label{display:flex;align-items:center;gap:8px;min-height:44px}
-.alarm,.alarm span{display:flex;align-items:center;gap:8px}#alarm,#alarmset{height:40px;border:0;border-radius:8px;padding:0 10px;font-size:16px;background:var(--deep);color:#fff;color-scheme:dark}#alarmset[aria-pressed=true]{background:#fff;color:var(--blue)}#alarmnote{flex-basis:100%;margin:0;text-align:center}#alarmnote[hidden],#bell[hidden]{display:none}#bell{font:500 13px/1 'Golos Text',system-ui,sans-serif;white-space:nowrap}
+#tellbox[hidden]{display:none}.alarm,.alarm span{display:flex;align-items:center;gap:8px}#alarm,#alarmset{height:40px;border:0;border-radius:8px;padding:0 10px;font-size:16px;background:var(--deep);color:#fff;color-scheme:dark}#alarmset[aria-pressed=true]{background:#fff;color:var(--blue)}#alarmnote{flex-basis:100%;margin:0;text-align:center}#alarmnote[hidden],#bell[hidden]{display:none}#bell{font:500 13px/1 'Golos Text',system-ui,sans-serif;white-space:nowrap}
 .ringrow{display:grid;gap:10px;margin-top:16px}.ringrow button{min-height:52px;border-radius:26px;border:2px solid var(--blue);background:none;font-weight:600}.ringrow .main{background:var(--blue);color:#fff}
 .extras select{background:var(--deep);border:0;border-radius:8px;padding:8px;font-size:16px}
 #buddy{margin:10px 16px 0;text-align:center;font-size:14px;color:#dfe5ff}

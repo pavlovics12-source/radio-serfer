@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-version="13">
+<html lang="ru" data-version="14">
 <head>
 <meta charset="utf-8">
 <title>Радиосёрфер</title>
@@ -15,7 +15,7 @@
 </head>
 <body>
 <div id="bar">
-  <div class="top"><h1>Радиосёрфер <span id="ver"></span></h1><p id="status" role="status">Загружаю станции…</p></div>
+  <div class="top"><h1>Радиосёрфер <span id="ver"></span> <span id="bell" hidden></span></h1><p id="status" role="status">Загружаю станции…</p></div>
   <p id="newer" hidden></p>
 </div>
 <header id="tuner">
@@ -38,6 +38,8 @@
     <label>Громкость <input id="vol" type="range" min="0" max="100" value="80"></label>
     <label>Таймер сна <select id="sleep"><option value="0">выключен</option><option value="15">15 минут</option><option value="30">30 минут</option><option value="60">1 час</option><option value="90">1,5 часа</option></select></label>
     <label>Сёрфинг: по <select id="step"><option value="10">10 секунд</option><option value="20" selected>20 секунд</option><option value="40">40 секунд</option></select></label>
+    <div class="alarm"><label for="alarm">Будильник</label><span><input id="alarm" type="time" value="07:30" required><button id="alarmset" type="button" aria-pressed="false">Включить</button></span></div>
+    <p id="alarmnote" role="status" hidden></p>
   </div>
   <p id="buddy">Команд с наушников пока не было</p>
   <details id="journal"><summary>Журнал наушников</summary>
@@ -103,6 +105,10 @@
   <div id="gchecks"></div>
   <label for="gnew">Новая группа</label><input id="gnew" autocomplete="off" placeholder="Например, утренний джаз">
   <div class="row"><button type="button" id="gcancel">Отмена</button><button class="main">Сохранить</button></div>
+</form></dialog>
+<dialog id="ring" aria-labelledby="ringtitle"><form method="dialog">
+  <h3 id="ringtitle">Будильник</h3>
+  <div class="ringrow"><button class="main" value="go">Слушать радио</button><button value="snooze">Ещё 10 минут</button><button value="off">Выключить</button></div>
 </form></dialog>
 <audio id="audio" preload="none"></audio>
 <script src="vendor.js"></script>

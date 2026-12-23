@@ -230,13 +230,15 @@ const say = t => { $('status').textContent = t; };
 // Stand-in for a station that has no sound to pause (it never started, or dropped the line during a pause): a silent clip
 // keeps the media controls alive, and the 'pause' command below then works as a toggle.
 const HOLD = 3 * 60 * 60000;
-const silence = (() => {
-  const rate = 8000, n = rate * 10, v = new DataView(new ArrayBuffer(44 + n * 2));
+const clip = (sec, wave) => {
+  const rate = 8000, n = rate * sec, v = new DataView(new ArrayBuffer(44 + n * 2));
   const w = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
   w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
   v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  if (wave) for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, wave(i / rate), true);
   return URL.createObjectURL(new Blob([v.buffer], { type: 'audio/wav' }));
-})();
+};
+const silence = clip(10);
 let holding = false, holdTimer = 0, cutOff = false;
 const detach = () => { clearTimeout(watchdog); clearTimeout(holdTimer); holding = false; plain = false; audio.loop = false; if (hls) { hls.destroy(); hls = null; } };
 // The station itself is paused, as YouTube does. Confirmed with ACCENTUM Plus on Windows: they resume both by a tap and
@@ -301,7 +303,7 @@ function fail() {
 }
 function stop(full = false) { wanted = false; cutOff = false; token++; full ? release() : hold(); icon(); if (current) say('Пауза'); }
 const resume = () => { if (wanted) return; if (!current) return toggle(); dir = 0; retries = 0; start(); };
-const pause = () => { if (wanted) { stopSurf(); stop(); } };
+const pause = () => { if (wanted) { hush(); stopSurf(); stop(); } };
 function toggle() {
   if (wanted) pause();
   else if (current) resume();
@@ -414,7 +416,69 @@ setInterval(() => {
   else if (left < 20000) audio.volume = $('vol').value / 100 * left / 20000;
 }, 1000);
 $('sleep').addEventListener('change', () => { audio.volume = $('vol').value / 100; });
+
+/* ---------- alarm clock ---------- */
+// A web page cannot wake a phone up, so it has to stay awake: while the alarm is set, a hum far below hearing plays in
+// its own element, and its clock ticks drive the alarm even where the browser slows timers down.
+const hum = clip(10, t => 24 * Math.sin(2 * Math.PI * 30 * t));
+const beep = clip(2, t => t % .5 < .25 && t < 1.5 ? 12000 * Math.sin(2 * Math.PI * 880 * t) : 0);
+const keeper = new Audio(); keeper.loop = true;
+const LATE = 30 * 60000, RISE = 30000, QUIET = 25000;
+let alarmAt = 0, rang = 0, lastSound = 0;       // rang: when it went off, 0 once answered
+const hhmm = t => new Date(t).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });
+function setAlarm(at) {
+  alarmAt = at; store.set('alarmAt', at);
+  $('alarmset').textContent = at ? 'Выключить' : 'Включить'; $('alarmset').setAttribute('aria-pressed', !!at);
+  $('bell').hidden = $('alarmnote').hidden = !at;
+  if (!at) { if (!rang) keeper.pause(); return; }
+  const min = Math.round((at - Date.now()) / 60000);
+  $('bell').textContent = '⏰ ' + hhmm(at);
+  $('alarmnote').textContent = `Зазвонит в ${hhmm(at)}, через ${min >= 60 ? Math.floor(min / 60) + ' ч ' : ''}${min % 60} мин. Не закрывайте Радиосёрфер и не выключайте звук на устройстве.`;
+  keeper.src = hum; keepAwake();
+}
+// After a reload the browser allows sound only once the page has been touched.
+const keepAwake = () => { if (alarmAt && keeper.paused) keeper.play().catch(() => {}); };
+addEventListener('pointerup', keepAwake); document.addEventListener('visibilitychange', () => { if (!document.hidden) { keepAwake(); alarmTick(); } });
+$('alarmset').onclick = () => {
+  if (alarmAt) return setAlarm(0);
+  if (!$('alarm').value) return $('alarm').focus();
+  const [h, m] = $('alarm').value.split(':'), d = new Date(); d.setHours(h, m, 0, 0);
+  if (d <= Date.now()) d.setDate(d.getDate() + 1);
+  setAlarm(+d);
+};
+$('alarm').onchange = () => { store.set('alarm', $('alarm').value); if (alarmAt) { setAlarm(0); $('alarmset').click(); } };
+function ring() {
+  rang = lastSound = Date.now(); setAlarm(0);
+  sleepAt = 0; $('sleep').value = '0';
+  $('vol').value = Math.max($('vol').value, 60); store.set('vol', $('vol').value);   // it may have been turned down for the night
+  $('ringtitle').textContent = 'Будильник, ' + hhmm(rang);
+  $('ring').returnValue = ''; if (!$('ring').open) $('ring').showModal();
+  if (!(wanted && heard)) { audio.volume = $('vol').value / 1000; stopSurf(); source = queue; fails = 0; tune(current || favs[0] || queue()[0], 1); }
+}
+function hush() { if (!rang) return; rang = 0; if (!alarmAt) keeper.pause(); audio.volume = $('vol').value / 100; if ($('ring').open) $('ring').close('go'); }
+$('ring').addEventListener('close', () => {
+  if (!rang) return;
+  const answer = $('ring').returnValue; hush();
+  if (answer === 'snooze' || answer === 'off') { stopSurf(); stop(); }
+  if (answer === 'snooze') setAlarm(Date.now() + 10 * 60000);
+});
+function alarmTick() {
+  const now = Date.now();
+  if (alarmAt && now >= alarmAt) {
+    if (now - alarmAt < LATE) ring(); else { const t = hhmm(alarmAt); setAlarm(0); say(`Будильник на ${t} пропущен: приложение спало`); }
+  }
+  if (!rang) return;
+  audio.volume = $('vol').value / 100 * Math.min(1, .1 + (now - rang) / RISE);
+  // No station on air: beep instead, for half an hour at most.
+  const playing = wanted && heard;
+  if (playing || cutOff) lastSound = now;
+  const need = now - lastSound > QUIET && now - rang < LATE, on = keeper.src === beep && !keeper.paused;
+  if (need && !on) { keeper.src = beep; keeper.play().catch(() => {}); } else if (!need && on) keeper.pause();
+}
+setInterval(alarmTick, 1000); keeper.addEventListener('timeupdate', alarmTick);
+
 addEventListener('keydown', e => {
+  if ($('ring').open) return;
   if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input,select,summary')) return;
   if (e.code === 'Space' && e.target.closest?.('button')) return;
   const f = { Space: toggle, ArrowRight: () => step(1), ArrowLeft: () => step(-1), KeyF: () => toggleFav(current), KeyS: () => $('surf').click() }[e.code];
@@ -529,6 +593,7 @@ addEventListener('resize', () => mark(false));
   $('buds').value = store.get('swipe') === 'fav' ? 'fav' : 'from'; $('buds').onchange = () => store.set('swipe', $('buds').value);
   $('step').value = store.get('step', '20'); $('vol').value = store.get('vol', 80); audio.volume = $('vol').value / 100;
   drawGenres();
+  $('alarm').value = store.get('alarm', '07:30'); if (store.get('alarmAt', 0)) setAlarm(store.get('alarmAt', 0));
   const last = store.get('last', null);
   if (last) { current = last; $('name').textContent = last.name; $('meta').replaceChildren(...about(last)); $('where').hidden = !last.at && !last.cc; session(); say('Нажмите «Слушать», чтобы продолжить'); }
   if (favs.length && store.get('tab') === 'fav') document.querySelector('[data-tab=fav]').click(); else render();

@@ -5,9 +5,10 @@
 <p>Многие станции сообщают название песни, но не пускают к нему браузер. Маленькая программа в твоём бесплатном аккаунте Cloudflare прочитает его за браузер. Делать это нужно один раз, удобнее на компьютере.</p>
 <ol>
 <li>Скопируй программу.<br><button id="copy" type="button">Скопировать программу</button></li>
-<li>Открой площадку Cloudflare. Слева там поле с примером программы. Щёлкни в него, нажми Ctrl+A, потом Ctrl+V: пример заменится на скопированное.<br><a class="b" href="https://workers.cloudflare.com/playground" target="_blank" rel="noopener">Открыть площадку Cloudflare</a></li>
-<li>Нажми там <b>Deploy</b>. Cloudflare попросит войти или создать бесплатный аккаунт. Если предложит платный тариф, выбирай <b>Free</b>, карта не нужна.</li>
-<li>Когда всё установится, Cloudflare покажет адрес, который кончается на <b>workers.dev</b>. Вставь его сюда и проверь.<br><input id="address" inputmode="url" autocomplete="off" aria-label="Адрес из Cloudflare" placeholder="https://….workers.dev"><button id="check" type="button">Проверить</button><p id="result" role="status"></p></li>
+<li>Открой Cloudflare и войди или создай бесплатный аккаунт. Если предложат платный тариф, выбирай <b>Free</b>.<br><a class="b" href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener">Открыть Cloudflare</a></li>
+<li>Откроется раздел <b>Workers &amp; Pages</b> (если нет, найди его в меню слева). Нажми <b>Create application</b>, потом у строки <b>Start with Hello World!</b> нажми <b>Get started</b>. Имя можно ввести любое, например <b>radio-songs</b>. Нажми <b>Deploy</b>.</li>
+<li>Открой созданную программу и нажми <b>Edit code</b>. Щёлкни в текст программы, нажми Ctrl+A, потом Ctrl+V: пример заменится на скопированное. Нажми <b>Deploy</b>.</li>
+<li>На странице программы Cloudflare показывает её адрес, он кончается на <b>workers.dev</b>. Вставь его сюда и проверь.<br><input id="address" inputmode="url" autocomplete="off" aria-label="Адрес из Cloudflare" placeholder="https://….workers.dev"><button id="check" type="button">Проверить</button><p id="result" role="status"></p></li>
 <li>Если проверка прошла, пришли этот адрес Claude в чат. Адрес не секретный. Пароль от Cloudflare никому не присылай.</li>
 </ol></main>
 <script>
@@ -24,6 +25,6 @@ $('check').onclick = async () => {
   try {
     const j = await (await fetch(url.origin + '/')).json(); if (!j.ok) throw 0;
     say('Работает! Пришли этот адрес Claude: ' + url.origin);
-  } catch { say('Пока не отвечает. Подожди минуту и проверь ещё раз. Если не поможет, напиши Claude, что видишь на экране.'); }
+  } catch { say('Пока не отвечает. Подожди минуту и проверь ещё раз. Если не поможет, проверь, что после вставки программы нажато Deploy, или пришли Claude снимок экрана.'); }
 };
 </script></body></html>

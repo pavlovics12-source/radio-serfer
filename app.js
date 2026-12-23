@@ -378,24 +378,47 @@ function hushVoice() {
   talking = 0; talkId++; voice.cancel(); if (!rang) audio.volume = $('vol').value / 100;
   if (cutByTalk) { cutByTalk = false; if (wanted) audio.play().catch(() => {}); }
 }
-function announce(s) {
-  if (!voice || $('tell').value !== '1' || (sleepAt && sleepAt - Date.now() < 30000)) return;
-  hushVoice();
-  const name = spoken(s.name), script = SCRIPTS.find(([r]) => r.test(name))?.[1] || 'en', voices = voice.getVoices();
-  const has = l => voices.find(v => v.lang.toLowerCase().startsWith(l));
-  // Without a voice for the name's alphabet only the country is said.
-  const lines = [[name, !voices.length || has(script) ? script : script === 'en' ? LANG : ''], [countryName(s.cc), LANG]].filter(([t, l]) => t && l);
-  if (!lines.length) return;
-  const my = ++talkId; talking = lines.length; audio.volume = $('vol').value / 400;
-  const done = () => { if (my === talkId && --talking <= 0) { talking = 1; hushVoice(); } };
-  for (const [t, l] of lines) {
-    const u = new SpeechSynthesisUtterance(t); u.lang = { en: 'en-GB', ru: 'ru-RU' }[l] || l; const v = has(l); if (v) u.voice = v;
-    u.volume = Math.max($('vol').value / 100, .3); u.onend = u.onerror = done; voice.speak(u);
-  }
-  talkTimer = setTimeout(hushVoice, 9000);      // some browsers never report the end
+// A phone may list voices that are not installed, so those kept on the device come first.
+const voiceFor = l => voice.getVoices().filter(v => v.lang.toLowerCase().startsWith(l)).sort((a, b) => (b.localService - a.localService) || (b.default - a.default))[0];
+let phrases = [];                               // kept here, or Chrome may drop a phrase half-way
+// Says [text, language] pairs. If nothing starts, tries once more with whatever voice the device has by default.
+function talk(lines, report = () => {}, plainTry = false) {
+  const busy = talking || voice.speaking || voice.pending; hushVoice(); if (busy) voice.cancel();
+  const my = ++talkId; let started = false; talking = lines.length; audio.volume = $('vol').value / 400;
+  const failed = why => {
+    if (my !== talkId) return;
+    note(T('голос: ') + why); hushVoice(); if (!plainTry) talk(lines, report, true); else report(false, why);
+  };
+  const done = () => { if (my === talkId && --talking <= 0) { talking = 1; hushVoice(); report(true); } };
+  phrases = lines.map(([t, l]) => {
+    const u = new SpeechSynthesisUtterance(t), v = !plainTry && voiceFor(l);
+    if (!plainTry) u.lang = v ? v.lang.replace('_', '-') : { en: 'en-GB', ru: 'ru-RU' }[l] || l;
+    if (v) u.voice = v;
+    u.onstart = () => { if (my === talkId && !started) { started = true; clearTimeout(talkTimer); talkTimer = setTimeout(hushVoice, 9000); } };   // some browsers never report the end
+    u.onend = () => { started = true; done(); };
+    u.onerror = e => started ? done() : failed(e.error || 'error');
+    return u;
+  });
+  const go = () => { if (my === talkId) { voice.resume(); phrases.forEach(u => voice.speak(u)); } };
+  if (busy) setTimeout(go, 150); else go();     // Chrome loses a phrase given right after cancel()
+  talkTimer = setTimeout(() => failed('no start'), 3500);
 }
-if (!voice) $('tellbox').hidden = true; else voice.getVoices();
+const tellOn = () => voice && $('tell').value === '1' && !(sleepAt && sleepAt - Date.now() < 30000);
+function linesFor(s) {
+  const name = spoken(s.name), script = SCRIPTS.find(([r]) => r.test(name))?.[1] || 'en';
+  // Without a voice for the name's alphabet only the country is said.
+  return [[name, !voice.getVoices().length || voiceFor(script) ? script : script === 'en' ? LANG : ''], [countryName(s.cc), LANG]].filter(([t, l]) => t && l);
+}
+function announce(s) { if (!tellOn()) return; const lines = linesFor(s); if (lines.length) talk(lines); }
+voice?.getVoices();
+const tellNote = t => { $('tellnote').textContent = t; $('tellnote').hidden = !t; };
 $('tell').onchange = () => { store.set('tell', $('tell').value); if ($('tell').value !== '1') hushVoice(); };
+$('telltest').onclick = () => {
+  if (!voice) return tellNote(T('Этот браузер не умеет говорить. Откройте сайт в Chrome или Safari, не внутри другого приложения.'));
+  tellNote(T('Проверяю голос…'));
+  talk([[T('Голос работает'), LANG]], (ok, why) => tellNote(ok ? T('Браузер произнёс «Голос работает». Если вы не услышали, прибавьте громкость и выключите беззвучный режим.')
+    : T('Голос не запустился ({0}, голосов: {1}). Проверьте, что в настройках устройства включён синтез речи и загружен голос.', why, voice.getVoices().length)));
+};
 
 function stopSurf() {
   clearTimeout(surfTimer); hushVoice(); if (!surfing) return;
@@ -406,9 +429,9 @@ $('surf').onclick = () => {
   if (surfing) return stopSurf();
   surfTab = queue().length ? tab : 'all'; surfRoute = [...listOf(surfTab)];
   if (!surfRoute.length) return;
-  if (voice && $('tell').value === '1') { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; voice.speak(u); }   // iPhones allow the voice only after a tap
   fails = 0; surfing = true; $('surf').setAttribute('aria-pressed', true); $('surf').textContent = T('Остаться');
-  if (wanted && heard) { say(T('Сёрфинг: в эфире')); armSurf(); } else hop(1, surfList);
+  if (wanted && heard) { say(T('Сёрфинг: в эфире')); armSurf(); announce(current); }
+  else { hop(1, surfList); if (tellOn()) talk([[T('Сёрфинг'), LANG]]); }   // iPhones allow the voice only once it has spoken on a tap
 };
 $('step').onchange = () => { store.set('step', $('step').value); if (surfing && heard) armSurf(); };
 

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Названия песен для Радиосёрфера</title>
+<style>body{margin:0;background:#1636c9;color:#fff;font:18px/1.5 system-ui,sans-serif}main{max-width:640px;margin:0 auto;padding:32px 20px 60px}h1{font-size:30px;line-height:1.2;margin:0 0 12px}ol{padding-left:26px}li{margin:18px 0;padding-left:6px}a{color:#fff}button,.b{display:inline-block;margin:10px 0 0;padding:14px 24px;border:0;border-radius:30px;background:#ffd60a;color:#0c1238;font:700 17px system-ui,sans-serif;text-decoration:none;cursor:pointer}input{box-sizing:border-box;width:100%;margin-top:10px;padding:13px;border:0;border-radius:10px;font-size:17px}#result{font-weight:700;color:#ffd60a}:focus-visible{outline:3px solid #fff;outline-offset:3px}</style></head>
+<body><main><h1>Названия песен у большего числа станций</h1>
+<p>Многие станции сообщают название песни, но не пускают к нему браузер. Маленькая программа в твоём бесплатном аккаунте Cloudflare прочитает его за браузер. Делать это нужно один раз, удобнее на компьютере.</p>
+<ol>
+<li>Скопируй программу.<br><button id="copy" type="button">Скопировать программу</button></li>
+<li>Открой площадку Cloudflare. Слева там поле с примером программы. Щёлкни в него, нажми Ctrl+A, потом Ctrl+V: пример заменится на скопированное.<br><a class="b" href="https://workers.cloudflare.com/playground" target="_blank" rel="noopener">Открыть площадку Cloudflare</a></li>
+<li>Нажми там <b>Deploy</b>. Cloudflare попросит войти или создать бесплатный аккаунт. Если предложит платный тариф, выбирай <b>Free</b>, карта не нужна.</li>
+<li>Когда всё установится, Cloudflare покажет адрес, который кончается на <b>workers.dev</b>. Вставь его сюда и проверь.<br><input id="address" inputmode="url" autocomplete="off" aria-label="Адрес из Cloudflare" placeholder="https://….workers.dev"><button id="check" type="button">Проверить</button><p id="result" role="status"></p></li>
+<li>Если проверка прошла, пришли этот адрес Claude в чат. Адрес не секретный. Пароль от Cloudflare никому не присылай.</li>
+</ol></main>
+<script>
+const $ = id => document.getElementById(id);
+$('copy').onclick = async () => {
+  const code = await (await fetch('worker.js', { cache: 'no-store' })).text();
+  try { await navigator.clipboard.writeText(code); $('copy').textContent = 'Скопировано'; }
+  catch { location.href = 'worker.js'; }
+};
+$('check').onclick = async () => {
+  const say = t => { $('result').textContent = t; };
+  let url; try { url = new URL($('address').value.trim().replace(/^(?!https?:)/, 'https://')); } catch { return say('Это не похоже на адрес.'); }
+  say('Проверяю…');
+  try {
+    const j = await (await fetch(url.origin + '/')).json(); if (!j.ok) throw 0;
+    say('Работает! Пришли этот адрес Claude: ' + url.origin);
+  } catch { say('Пока не отвечает. Подожди минуту и проверь ещё раз. Если не поможет, напиши Claude, что видишь на экране.'); }
+};
+</script></body></html>

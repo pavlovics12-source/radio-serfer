@@ -1,8 +1,10 @@
 // What is playing now. Only some stations tell a web page:
 //  - Zeno.FM, laut.fm and Triton (streamtheworld.com) have an open address for it;
-//  - others put the title into the sound itself (ICY), and a page may read it if the server allows (CORS).
+//  - others put the title into the sound itself (ICY), and a page may read it if the server allows (CORS);
+//  - for the rest there is our own small relay on Cloudflare (relay/worker.js). While RELAY is empty they show no title.
 // The title is read over a connection of its own that is dropped as soon as the title is found; the player is not touched.
 const songs = (() => {
+  const RELAY = '';
   const VISIBLE = 30000, HIDDEN = 60000, LIMIT = 160000;   // LIMIT: bytes read in search of a title
   const refused = new Set();                               // servers that do not let the page in, until it is reloaded
   let run = 0, timer = 0, stopper = null, events = null;
@@ -12,7 +14,7 @@ const songs = (() => {
   function tidy(raw, station) {
     const box = document.createElement('textarea'); box.innerHTML = raw || '';
     const t = box.value.replace(/\s+/g, ' ').replace(/^[\s\-–|]+|[\s\-–|]+$/g, '');
-    if (!/\p{L}{2}/u.test(t) || t.length > 200 || /^(https?:|www\.)|^(unknown|untitled|no title|advert\w*|werbung|реклама|spot)\b/i.test(t)) return '';
+    if (/\p{L}_\d{3,}/u.test(t) || !/\p{L}{2}/u.test(t) || t.length > 200 || /^(https?:|www\.)|^(unknown|untitled|no title|advert\w*|werbung|реклама|spot)\b/i.test(t)) return '';
     const a = plain(t), b = plain(station);
     return b.length > 2 && (b.includes(a) || a.startsWith(b) || a.includes(b) && (a.length < b.length + 12 || !/\s[-–—]\s/.test(t))) ? '' : t;
   }
@@ -44,13 +46,18 @@ const songs = (() => {
     const ends = +get('cue_time_start') + (+get('cue_time_duration') || 300000);
     return ends + 120000 < Date.now() ? '' : tidy([get('track_artist_name'), get('cue_title')].filter(Boolean).join(' - '), s.name);
   }
+  async function relay(s, signal) {
+    const { titles = [] } = await (await fetch(RELAY + '?url=' + encodeURIComponent(s.url), { signal })).json();
+    return titles.map(x => tidy(decode(Uint8Array.from(x, c => c.charCodeAt(0)), s.cc), s.name)).filter(Boolean).pop() || '';
+  }
   function reader(s) {
     let u; try { u = new URL(s.url); } catch { return null; }
     const last = u.pathname.split('/').filter(Boolean).pop() || '';
     if (/(^|\.)laut\.fm$/.test(u.hostname)) { const n = u.hostname === 'stream.laut.fm' ? last.replace(/\.\w+$/, '') : u.hostname.split('.')[0]; return g => laut(encodeURIComponent(n), s, g); }
     if (/(^|\.)streamtheworld\.com$/.test(u.hostname)) { const n = last.replace(/\.\w+$/, '').replace(/_SC$/, ''); return n ? g => triton(encodeURIComponent(n), s, g) : null; }
-    if (s.hls || /\.m3u8$/i.test(u.pathname) || refused.has(u.host)) return null;
-    return g => icy(s, g).catch(e => { if (e.name === 'TypeError') refused.add(u.host); throw e; });
+    if (s.hls || /\.m3u8$/i.test(u.pathname)) return null;
+    if (refused.has(u.host)) return RELAY ? g => relay(s, g) : null;
+    return g => icy(s, g).catch(e => { if (e.name !== 'TypeError') throw e; refused.add(u.host); return RELAY ? relay(s, g) : ''; });
   }
 
   function stop() { run++; clearTimeout(timer); stopper?.abort(); events?.close(); stopper = events = null; }
@@ -64,13 +71,13 @@ const songs = (() => {
       events.onmessage = e => { try { show(tidy(JSON.parse(e.data).streamTitle, s.name)); } catch {} };
       return;
     }
-    const read = reader(s); if (!read) return;
     const round = async () => {
+      const read = reader(s); if (!read) return;
       const c = stopper = new AbortController(), limit = setTimeout(() => c.abort(), 15000); let t = '';
       try { t = await read(c.signal); } catch {}
       clearTimeout(limit); c.abort(); if (my !== run) return;
       if (t) { misses = 0; show(t); } else if (++misses === 2) show('');
-      if (misses < 4 && !(misses && refused.size && !reader(s))) timer = setTimeout(round, document.hidden ? HIDDEN : VISIBLE);
+      if (misses < 4) timer = setTimeout(round, document.hidden ? HIDDEN : VISIBLE);
     };
     timer = setTimeout(round, 1500);
   }

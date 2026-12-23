@@ -3,13 +3,13 @@ const $ = id => document.getElementById(id);
 const audio = $('audio');
 const PAGE = 60;
 const HLS_LIB = 'https://cdn.jsdelivr.net/npm/hls.js@1.7.4/dist/hls.light.min.js';
-const GENRES = [['', 'Все жанры'], ['pop', 'Поп'], ['rock', 'Рок'], ['jazz', 'Джаз'], ['classical', 'Классика'], ['electronic', 'Электроника'], ['ambient', 'Эмбиент'], ['lounge', 'Лаундж'], ['news', 'Новости'], ['talk', 'Разговорное'], ['80s', '80-е'], ['90s', '90-е'], ['hiphop', 'Хип-хоп'], ['soul', 'Соул'], ['blues', 'Блюз'], ['metal', 'Метал'], ['folk', 'Фолк'], ['reggae', 'Регги'], ['chanson', 'Шансон']];
+const GENRES = [['', 'Все жанры'], ['retro', 'Ретро'], ['pop', 'Поп'], ['rock', 'Рок'], ['jazz', 'Джаз'], ['classical', 'Классика'], ['electronic', 'Электроника'], ['ambient', 'Эмбиент'], ['lounge', 'Лаундж'], ['news', 'Новости'], ['talk', 'Разговорное'], ['80s', '80-е'], ['90s', '90-е'], ['hiphop', 'Хип-хоп'], ['soul', 'Соул'], ['blues', 'Блюз'], ['metal', 'Метал'], ['folk', 'Фолк'], ['reggae', 'Регги'], ['chanson', 'Шансон']];
 // Shown at once on a phone; the rest open with a button.
-const TOP_GENRES = ['', 'news', 'pop', 'rock', 'jazz', 'classical', 'electronic', '80s'];
+const TOP_GENRES = ['', 'retro', 'news', 'pop', 'rock', 'jazz', 'classical', 'electronic', '80s'];
 const LANGS = [['', 'Все языки'], ['russian', 'Русский'], ['english', 'Английский'], ['german', 'Немецкий'], ['french', 'Французский'], ['spanish', 'Испанский'], ['italian', 'Итальянский'], ['portuguese', 'Португальский'], ['ukrainian', 'Украинский'], ['polish', 'Польский'], ['latvian', 'Латышский'], ['lithuanian', 'Литовский'], ['estonian', 'Эстонский'], ['hebrew', 'Иврит'], ['turkish', 'Турецкий'], ['japanese', 'Японский']];
 // 'EU' stands for all of Europe including Russia; it leads the country list, then the priority countries.
 const EUROPE = 'RU DE GB AT CH AL AD BY BE BA BG HR CY CZ DK EE FO FI FR GI GR GG HU IS IE IM IT JE XK LV LI LT LU MT MD MC ME NL MK NO PL PT RO SM RS SK SI ES SE TR UA VA'.split(' ');
-const QUICK = [['EU', 'Вся Европа'], ['RU', 'Россия'], ['DE', 'Германия'], ['GB', 'Великобритания'], ['AT', 'Австрия'], ['CH', 'Швейцария'], ['', 'Весь мир']];
+const QUICK = [['EU', 'Вся Европа'], ['RU', 'Россия'], ['LV', 'Латвия'], ['DE', 'Германия'], ['GB', 'Великобритания'], ['AT', 'Австрия'], ['CH', 'Швейцария'], ['', 'Весь мир']];
 
 // The number lives in one place: data-version in index.html.
 const VERSION = +document.documentElement.dataset.version;
@@ -81,7 +81,8 @@ const option = (t, v) => { const o = new Option(t, v); o.prepend(flag(v)); retur
 /* ---------- lists ---------- */
 let tab = 'all', genre = '', all = [], offset = 0, loading = 0;
 let mapList = [];
-const queue = () => tab === 'map' ? mapList : tab === 'fav' ? favView() : tab === 'hist' ? hist : all;
+const listOf = t => t === 'map' ? mapList : t === 'fav' ? favView() : t === 'hist' ? hist : all;
+const queue = () => listOf(tab);
 
 function filterParams() {
   const p = { hidebroken: true, order: $('order').value, reverse: $('order').value !== 'random' };
@@ -261,6 +262,7 @@ function tune(s, step = 0) {
   if (!step) source = queue;
   if (source !== headphoneList) origin = [...source()];
   dir = step; if (!step) fails = 0;
+  clearTimeout(surfTimer);                      // the next station gets its own full time on air
   if (secure && !/^https:/i.test(s.url) && step) { fails++; if (fails < source().length) { current = s; return hop(step, source); } }
   retries = 0; current = s;
   $('name').textContent = s.name; $('meta').replaceChildren(...about(s));
@@ -290,7 +292,9 @@ async function start() {
 function fail() {
   token++; if (!wanted) return;
   detach();
-  if (heard || retries) {                       // a station that was playing dropped out: reconnect
+  if (surfing && surfList().length > 1) {       // surfing never waits for a silent or dropped station: on to the next one
+    if (++fails < Math.min(surfList().length, 40)) { say('Станция молчит, ищу дальше…'); return hop(1, surfList); }
+  } else if (heard || retries) {                       // a station that was playing dropped out: reconnect
     if (retries++ < 3) { say('Связь прервалась, подключаюсь снова…'); const my = token; setTimeout(() => my === token && wanted && start(), 1500 * retries); return; }
   } else if (dir && ++fails < 8 && source().length > 1) { say('Станция молчит, ищу дальше…'); return hop(dir, source); }
   stopSurf(); stop(); say(secure && !/^https:/i.test(current.url) ? 'Эта станция играет только в файле для компьютера' : 'Станция не отвечает');
@@ -312,7 +316,7 @@ function hop(step, from = queue) {
   source = from; const q = from(); if (!q.length) return;
   const i = current ? q.findIndex(s => s.id === current.id) : -1;
   tune(q[i < 0 ? 0 : (i + step + q.length) % q.length], step);
-  if (from === queue && tab === 'all' && i > q.length - 6 && $('more').dataset.has && !$('more').disabled) load(true);
+  if ((from === queue && tab === 'all' || from === surfList && surfTab === 'all') && i > q.length - 6 && $('more').dataset.has && !$('more').disabled) load(true);
 }
 function icon() {
   $('playicon').setAttribute('d', wanted ? 'M6 6h12v12H6z' : 'M7 4v16l13-8z');
@@ -347,8 +351,14 @@ audio.addEventListener('pause', () => {
 });
 
 /* ---------- auto surfing ---------- */
-let surfing = false, surfTimer = 0;
-function armSurf() { clearTimeout(surfTimer); surfTimer = setTimeout(() => surfing && hop(1), $('step').value * 1000); }
+let surfing = false, surfTimer = 0, surfTab = 'all', surfRoute = [];
+// Surfing keeps to the list it was started from, so looking at the map or another tab does not end it.
+// History is walked as it was at the start: every station heard moves to its top.
+function surfList() {
+  if (surfTab !== 'hist' && listOf(surfTab).length) surfRoute = [...listOf(surfTab)];
+  return surfRoute;
+}
+function armSurf() { clearTimeout(surfTimer); surfTimer = setTimeout(() => surfing && hop(1, surfList), $('step').value * 1000); }
 function stopSurf() {
   clearTimeout(surfTimer); if (!surfing) return;
   surfing = false; $('surf').setAttribute('aria-pressed', false); $('surf').textContent = 'Сёрфинг';
@@ -356,9 +366,10 @@ function stopSurf() {
 }
 $('surf').onclick = () => {
   if (surfing) return stopSurf();
-  if (!queue().length) return;
-  surfing = true; $('surf').setAttribute('aria-pressed', true); $('surf').textContent = 'Остаться';
-  if (wanted && heard) { say('Сёрфинг: в эфире'); armSurf(); } else hop(1);
+  surfTab = queue().length ? tab : 'all'; surfRoute = [...listOf(surfTab)];
+  if (!surfRoute.length) return;
+  fails = 0; surfing = true; $('surf').setAttribute('aria-pressed', true); $('surf').textContent = 'Остаться';
+  if (wanted && heard) { say('Сёрфинг: в эфире'); armSurf(); } else hop(1, surfList);
 };
 $('step').onchange = () => { store.set('step', $('step').value); if (surfing && heard) armSurf(); };
 

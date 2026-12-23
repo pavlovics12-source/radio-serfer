@@ -8,8 +8,8 @@ const GENRES = [['', T('Все жанры')], ['retro', T('Ретро')], ['pop'
 const TOP_GENRES = ['', 'retro', 'news', 'pop', 'rock', 'jazz', 'classical', 'electronic', '80s'];
 const LANGS = [['', T('Все языки')], ['russian', T('Русский')], ['english', T('Английский')], ['german', T('Немецкий')], ['french', T('Французский')], ['spanish', T('Испанский')], ['italian', T('Итальянский')], ['portuguese', T('Португальский')], ['ukrainian', T('Украинский')], ['polish', T('Польский')], ['latvian', T('Латышский')], ['lithuanian', T('Литовский')], ['estonian', T('Эстонский')], ['hebrew', T('Иврит')], ['turkish', T('Турецкий')], ['japanese', T('Японский')]];
 // 'EU' stands for all of Europe including Russia; it leads the country list, then the priority countries.
-const EUROPE = 'RU DE GB AT CH AL AD BY BE BA BG HR CY CZ DK EE FO FI FR GI GR GG HU IS IE IM IT JE XK LV LI LT LU MT MD MC ME NL MK NO PL PT RO SM RS SK SI ES SE TR UA VA'.split(' ');
-const QUICK = [['EU', T('Вся Европа')], ['RU', T('Россия')], ['LV', T('Латвия')], ['DE', T('Германия')], ['GB', T('Великобритания')], ['AT', T('Австрия')], ['CH', T('Швейцария')], ['', T('Весь мир')]];
+const EUROPE = 'LV RU DE GB IT CH AT AL AD BY BE BA BG HR CY CZ DK EE FO FI FR GI GR GG HU IS IE IM JE XK LI LT LU MT MD MC ME NL MK NO PL PT RO SM RS SK SI ES SE TR UA VA'.split(' ');
+const QUICK = [['EU', T('Вся Европа')], ['', T('Весь мир')], ['LV', T('Латвия')], ['RU', T('Россия')], ['DE', T('Германия')], ['GB', T('Великобритания')], ['IT', T('Италия')], ['CH', T('Швейцария')], ['AT', T('Австрия')]];
 
 // The number lives in one place: data-version in index.html.
 const VERSION = +document.documentElement.dataset.version;

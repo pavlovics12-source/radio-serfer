@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-version="27">
+<html lang="ru" data-version="28">
 <head>
 <meta charset="utf-8">
 <title>Радиосёрфер</title>
@@ -30,6 +30,7 @@ h1{font:600 16px/1.3 Unbounded,system-ui,sans-serif;margin:0}
 .now{padding-block:clamp(20px,4vw,44px) 14px;text-align:center}
 h2{font:600 clamp(26px,5.4vw,50px)/1.12 Unbounded,system-ui,sans-serif;margin:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #meta{margin:8px 0 0;min-height:1.5em;color:#dfe5ff;overflow-wrap:anywhere}
+#song{margin:6px 0 0;color:var(--sun);font-weight:600;overflow-wrap:anywhere}#song::before{content:'♪ '}
 .dialbox{position:relative;background:var(--deep);margin-block:10px 18px}
 #dial{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding-inline:calc(50% - 66px);height:112px;cursor:grab;touch-action:pan-x pan-y;overscroll-behavior-x:contain}
 #dial::-webkit-scrollbar{display:none}
@@ -119,6 +120,7 @@ li .st{grid-template-columns:minmax(0,1fr)}
 .top{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px}h1{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font-size:15px}.sub{white-space:nowrap;line-height:1}#ver{font-size:13px;margin-left:0}#ui{grid-area:1/2}#status{grid-column:1/-1;text-align:left;font-size:13px;line-height:1.25;min-height:1.25em}
 h2{font-size:18px;-webkit-line-clamp:1}
 #meta{margin-top:2px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#song{margin-top:3px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tuner.open #song{white-space:normal}
 #tuner.open{max-height:calc(94dvh/var(--z,1));overflow-y:auto;overscroll-behavior:contain}
 #expand{position:sticky;float:right;top:0;margin:-2px 10px -44px 0;width:48px;height:44px;border:0;border-radius:22px;background:var(--blue);color:#fff;padding:0;z-index:2}#expand svg{width:26px;height:26px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:2.5}
 #tuner.open #expand svg{transform:rotate(180deg)}
@@ -140,6 +142,7 @@ h2{font-size:18px;-webkit-line-clamp:1}
   <div class="now">
     <h2 id="name">Крутите шкалу</h2>
     <p id="meta">или выберите станцию из списка</p>
+    <p id="song" hidden></p>
     <button id="where" hidden>Показать на карте</button>
   </div>
   <div class="dialbox"><div id="dial" tabindex="0" role="group" aria-label="Шкала станций"></div><i class="needle"></i></div>
@@ -2783,6 +2786,86 @@ var qrcode = function() {
 }));
 </script>
 <script>
+// What is playing now. Only some stations tell a web page:
+//  - Zeno.FM, laut.fm and Triton (streamtheworld.com) have an open address for it;
+//  - others put the title into the sound itself (ICY), and a page may read it if the server allows (CORS).
+// The title is read over a connection of its own that is dropped as soon as the title is found; the player is not touched.
+const songs = (() => {
+  const VISIBLE = 30000, HIDDEN = 60000, LIMIT = 160000;   // LIMIT: bytes read in search of a title
+  const refused = new Set();                               // servers that do not let the page in, until it is reloaded
+  let run = 0, timer = 0, stopper = null, events = null;
+
+  const plain = s => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  // Empty, numeric ("3258 - 3258") and advertising titles, addresses and the station's own name are not songs.
+  function tidy(raw, station) {
+    const box = document.createElement('textarea'); box.innerHTML = raw || '';
+    const t = box.value.replace(/\s+/g, ' ').replace(/^[\s\-–|]+|[\s\-–|]+$/g, '');
+    if (!/\p{L}{2}/u.test(t) || t.length > 200 || /^(https?:|www\.)|^(unknown|untitled|no title|advert\w*|werbung|реклама|spot)\b/i.test(t)) return '';
+    const a = plain(t), b = plain(station);
+    return b.length > 2 && (b.includes(a) || a.startsWith(b) || a.includes(b) && (a.length < b.length + 12 || !/\s[-–—]\s/.test(t))) ? '' : t;
+  }
+  function decode(bytes, cc) {
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch {}
+    return new TextDecoder(/^(RU|UA|BY|BG|RS|MK|KZ|MD)$/.test(cc) ? 'windows-1251' : 'windows-1252').decode(bytes);
+  }
+  // Title blocks look like StreamTitle='Artist - Song'; and are the only text in the stream.
+  async function icy(s, signal) {
+    const r = await fetch(s.url, { headers: { 'Icy-MetaData': '1' }, cache: 'no-store', signal });
+    if (!r.ok || !r.body) return '';
+    const reader = r.body.getReader(); let text = '', got = 0;
+    while (got < LIMIT) {
+      const { done, value } = await reader.read(); if (done) break;
+      got += value.length; for (let i = 0; i < value.length; i += 8192) text += String.fromCharCode(...value.subarray(i, i + 8192));
+      for (const m of text.matchAll(/StreamTitle='([\s\S]*?)';/g)) {
+        const t = tidy(decode(Uint8Array.from(m[1], c => c.charCodeAt(0)), s.cc), s.name); if (t) return t;
+      }
+    }
+    return '';
+  }
+  async function laut(name, s, signal) {
+    const j = await (await fetch(`https://api.laut.fm/station/${name}/current_song`, { signal })).json();
+    return tidy([j.artist?.name, j.title].filter(Boolean).join(' - '), s.name);
+  }
+  async function triton(mount, s, signal) {
+    const r = await fetch(`https://np.tritondigital.com/public/nowplaying?mountName=${mount}&numberToFetch=1&eventType=track`, { signal });
+    const x = new DOMParser().parseFromString(await r.text(), 'text/xml'), get = n => x.querySelector(`property[name="${n}"]`)?.textContent.trim() || '';
+    const ends = +get('cue_time_start') + (+get('cue_time_duration') || 300000);
+    return ends + 120000 < Date.now() ? '' : tidy([get('track_artist_name'), get('cue_title')].filter(Boolean).join(' - '), s.name);
+  }
+  function reader(s) {
+    let u; try { u = new URL(s.url); } catch { return null; }
+    const last = u.pathname.split('/').filter(Boolean).pop() || '';
+    if (/(^|\.)laut\.fm$/.test(u.hostname)) { const n = u.hostname === 'stream.laut.fm' ? last.replace(/\.\w+$/, '') : u.hostname.split('.')[0]; return g => laut(encodeURIComponent(n), s, g); }
+    if (/(^|\.)streamtheworld\.com$/.test(u.hostname)) { const n = last.replace(/\.\w+$/, '').replace(/_SC$/, ''); return n ? g => triton(encodeURIComponent(n), s, g) : null; }
+    if (s.hls || /\.m3u8$/i.test(u.pathname) || refused.has(u.host)) return null;
+    return g => icy(s, g).catch(e => { if (e.name === 'TypeError') refused.add(u.host); throw e; });
+  }
+
+  function stop() { run++; clearTimeout(timer); stopper?.abort(); events?.close(); stopper = events = null; }
+  // found(title) is called on every change; '' means that nothing is known at the moment.
+  function watch(s, found) {
+    stop(); const my = run; let shown = '', misses = 0;
+    const show = t => { if (my === run && t !== shown) found(shown = t); };
+    const zeno = s.url.match(/^https?:\/\/(?:[\w-]+\.)?zeno\.fm\/(?:radio\/)?(\w{8,})/i);
+    if (zeno) {
+      events = new EventSource('https://api.zeno.fm/mounts/metadata/subscribe/' + zeno[1]);
+      events.onmessage = e => { try { show(tidy(JSON.parse(e.data).streamTitle, s.name)); } catch {} };
+      return;
+    }
+    const read = reader(s); if (!read) return;
+    const round = async () => {
+      const c = stopper = new AbortController(), limit = setTimeout(() => c.abort(), 15000); let t = '';
+      try { t = await read(c.signal); } catch {}
+      clearTimeout(limit); c.abort(); if (my !== run) return;
+      if (t) { misses = 0; show(t); } else if (++misses === 2) show('');
+      if (misses < 4 && !(misses && refused.size && !reader(s))) timer = setTimeout(round, document.hidden ? HIDDEN : VISIBLE);
+    };
+    timer = setTimeout(round, 1500);
+  }
+  return { watch, stop, tidy };
+})();
+</script>
+<script>
 'use strict';
 const $ = id => document.getElementById(id);
 const audio = $('audio');
@@ -3068,7 +3151,7 @@ let crossing = false;
 const canBridge = () => { if (ANDROID || !canLower || navigator.maxTouchPoints > 0 && !/Windows/.test(navigator.userAgent)) return false; if (!bridge.src) bridge.src = silence; return true; };
 async function start() {
   const my = ++token, s = current;
-  wanted = true; heard = false; cutOff = false; icon(); say(T('Настраиваюсь…'));
+  wanted = true; heard = false; cutOff = false; icon(); say(T('Настраиваюсь…')); songs.stop(); showSong('');
   if (canBridge() && audio.getAttribute('src')) {
     clearTimeout(watchdog); crossing = true; audio.pause();
     await Promise.race([bridge.play().catch(() => {}), new Promise(ok => setTimeout(ok, 400))]);
@@ -3100,7 +3183,7 @@ function fail() {
   } else if (dir && ++fails < 8 && source().length > 1) { say(T('Станция молчит, ищу дальше…')); return hop(dir, source); }
   stopSurf(); stop(); say(secure && !/^https:/i.test(current.url) ? T('Эта станция играет только в файле для компьютера') : T('Станция не отвечает'));
 }
-function stop(full = false) { wanted = false; cutOff = false; crossing = false; token++; full ? release() : hold(); bridge.pause(); icon(); if (current) say(T('Пауза')); }
+function stop(full = false) { songs.stop(); wanted = false; cutOff = false; crossing = false; token++; full ? release() : hold(); bridge.pause(); icon(); if (current) say(T('Пауза')); }
 const resume = () => { if (wanted) return; if (!current) return toggle(); dir = 0; retries = 0; start(); };
 const pause = () => { if (wanted) { hush(); stopSurf(); stop(); } };
 function toggle() {
@@ -3130,6 +3213,7 @@ audio.addEventListener('playing', () => {
   bridge.pause(); clearTimeout(watchdog); const first = !heard; heard = true; fails = 0; retries = 0;
   say(surfing ? T('Сёрфинг: в эфире') : T('В эфире'));
   if (!first) return;
+  songs.watch(current, showSong);
   api('url/' + current.id).catch(() => {});     // counts the listen for the community ranking
   hist = [current, ...hist.filter(h => h.id !== current.id)].slice(0, 50); store.set('hist', hist);
   if (surfing) armSurf();
@@ -3436,9 +3520,15 @@ addEventListener('keydown', e => {
   const f = { Space: toggle, ArrowRight: () => step(1), ArrowLeft: () => step(-1), KeyF: () => toggleFav(current), KeyS: () => $('surf').click() }[e.code];
   if (f) { e.preventDefault(); f(); }
 });
+// The song, where the station tells it (song.js). It stands in the page and in the system's player, station name below it.
+let song = '';
+function showSong(t) {
+  if (t === song) return;
+  song = t; $('song').textContent = t; $('song').hidden = !t; if (current) session();
+}
 function session() {
   if (!('mediaSession' in navigator)) return;
-  navigator.mediaSession.metadata = new MediaMetadata({ title: current.name, artist: describe(current), album: T('Радиосёрфер'), artwork: secure ? [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png' }] : [] });
+  navigator.mediaSession.metadata = new MediaMetadata({ title: song || current.name, artist: song ? current.name : describe(current), album: T('Радиосёрфер'), artwork: secure ? [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png' }] : [] });
 }
 const budStep = d => { stopSurf(); fails = 0; hop(d, headphoneList); };
 // Headphones guess by themselves whether a tap means play or pause, and can guess wrong.

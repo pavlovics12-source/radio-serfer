@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-version="27">
+<html lang="ru" data-version="28">
 <head>
 <meta charset="utf-8">
 <title>Радиосёрфер</title>
@@ -23,6 +23,7 @@
   <div class="now">
     <h2 id="name">Крутите шкалу</h2>
     <p id="meta">или выберите станцию из списка</p>
+    <p id="song" hidden></p>
     <button id="where" hidden>Показать на карте</button>
   </div>
   <div class="dialbox"><div id="dial" tabindex="0" role="group" aria-label="Шкала станций"></div><i class="needle"></i></div>
@@ -119,6 +120,7 @@
 <script src="map.js"></script>
 <script src="flags.js"></script>
 <script src="qr.js"></script>
+<script src="song.js"></script>
 <script src="app.js"></script>
 <script src="sync.js"></script>
 </body>

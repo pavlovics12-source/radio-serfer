@@ -283,7 +283,7 @@ let crossing = false;
 const canBridge = () => { if (ANDROID || !canLower || navigator.maxTouchPoints > 0 && !/Windows/.test(navigator.userAgent)) return false; if (!bridge.src) bridge.src = silence; return true; };
 async function start() {
   const my = ++token, s = current;
-  wanted = true; heard = false; cutOff = false; icon(); say(T('Настраиваюсь…'));
+  wanted = true; heard = false; cutOff = false; icon(); say(T('Настраиваюсь…')); songs.stop(); showSong('');
   if (canBridge() && audio.getAttribute('src')) {
     clearTimeout(watchdog); crossing = true; audio.pause();
     await Promise.race([bridge.play().catch(() => {}), new Promise(ok => setTimeout(ok, 400))]);
@@ -315,7 +315,7 @@ function fail() {
   } else if (dir && ++fails < 8 && source().length > 1) { say(T('Станция молчит, ищу дальше…')); return hop(dir, source); }
   stopSurf(); stop(); say(secure && !/^https:/i.test(current.url) ? T('Эта станция играет только в файле для компьютера') : T('Станция не отвечает'));
 }
-function stop(full = false) { wanted = false; cutOff = false; crossing = false; token++; full ? release() : hold(); bridge.pause(); icon(); if (current) say(T('Пауза')); }
+function stop(full = false) { songs.stop(); wanted = false; cutOff = false; crossing = false; token++; full ? release() : hold(); bridge.pause(); icon(); if (current) say(T('Пауза')); }
 const resume = () => { if (wanted) return; if (!current) return toggle(); dir = 0; retries = 0; start(); };
 const pause = () => { if (wanted) { hush(); stopSurf(); stop(); } };
 function toggle() {
@@ -345,6 +345,7 @@ audio.addEventListener('playing', () => {
   bridge.pause(); clearTimeout(watchdog); const first = !heard; heard = true; fails = 0; retries = 0;
   say(surfing ? T('Сёрфинг: в эфире') : T('В эфире'));
   if (!first) return;
+  songs.watch(current, showSong);
   api('url/' + current.id).catch(() => {});     // counts the listen for the community ranking
   hist = [current, ...hist.filter(h => h.id !== current.id)].slice(0, 50); store.set('hist', hist);
   if (surfing) armSurf();
@@ -651,9 +652,15 @@ addEventListener('keydown', e => {
   const f = { Space: toggle, ArrowRight: () => step(1), ArrowLeft: () => step(-1), KeyF: () => toggleFav(current), KeyS: () => $('surf').click() }[e.code];
   if (f) { e.preventDefault(); f(); }
 });
+// The song, where the station tells it (song.js). It stands in the page and in the system's player, station name below it.
+let song = '';
+function showSong(t) {
+  if (t === song) return;
+  song = t; $('song').textContent = t; $('song').hidden = !t; if (current) session();
+}
 function session() {
   if (!('mediaSession' in navigator)) return;
-  navigator.mediaSession.metadata = new MediaMetadata({ title: current.name, artist: describe(current), album: T('Радиосёрфер'), artwork: secure ? [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png' }] : [] });
+  navigator.mediaSession.metadata = new MediaMetadata({ title: song || current.name, artist: song ? current.name : describe(current), album: T('Радиосёрфер'), artwork: secure ? [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png' }] : [] });
 }
 const budStep = d => { stopSurf(); fails = 0; hop(d, headphoneList); };
 // Headphones guess by themselves whether a tap means play or pause, and can guess wrong.

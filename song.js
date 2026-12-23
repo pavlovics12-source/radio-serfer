@@ -14,7 +14,7 @@ const songs = (() => {
   function tidy(raw, station) {
     const box = document.createElement('textarea'); box.innerHTML = raw || '';
     const t = box.value.replace(/\s+/g, ' ').replace(/^[\s\-–|]+|[\s\-–|]+$/g, '');
-    if (/\p{L}_\d{3,}/u.test(t) || !/\p{L}{2}/u.test(t) || t.length > 200 || /^(https?:|www\.)|^(unknown|untitled|no title|advert\w*|werbung|реклама|spot)\b/i.test(t)) return '';
+    if (/^[{<\[]"?\w+"?[:=]|\d+\s?kb(it|ps)?$/i.test(t) || /\p{L}_\d{3,}/u.test(t) || !/\p{L}{2}/u.test(t) || t.length > 200 || /^(https?:|www\.)|^(unknown|untitled|no title|advert\w*|werbung|реклама|spot)\b/i.test(t)) return '';
     const a = plain(t), b = plain(station);
     return b.length > 2 && (b.includes(a) || a.startsWith(b) || a.includes(b) && (a.length < b.length + 12 || !/\s[-–—]\s/.test(t))) ? '' : t;
   }

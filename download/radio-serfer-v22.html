@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-version="21">
+<html lang="ru" data-version="22">
 <head>
 <meta charset="utf-8">
 <title>Радиосёрфер</title>
@@ -115,7 +115,8 @@ li .st{grid-template-columns:minmax(0,1fr)}
 #globe{height:calc(46vh/var(--z,1))}
 #tuner{position:fixed;inset:auto 0 0;z-index:5;padding:10px 0 calc(12px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0;box-shadow:0 -6px 24px #0003}
 .now{padding-block:0 8px;padding-right:68px;text-align:left}
-.top{align-items:center;gap:10px}h1{white-space:nowrap;font-size:15px}.sub{display:block;margin-top:4px;line-height:1}#ver{font-size:13px;margin-left:0}#status{margin-left:auto}#status{font-size:13px;line-height:1.25}
+/* The status gets a line of its own: beside the title it ran over the version and the alarm time. */
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px}h1{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font-size:15px}.sub{white-space:nowrap;line-height:1}#ver{font-size:13px;margin-left:0}#ui{grid-area:1/2}#status{grid-column:1/-1;text-align:left;font-size:13px;line-height:1.25;min-height:1.25em}
 h2{font-size:18px;-webkit-line-clamp:1}
 #meta{margin-top:2px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #tuner.open{max-height:calc(94dvh/var(--z,1));overflow-y:auto;overscroll-behavior:contain}

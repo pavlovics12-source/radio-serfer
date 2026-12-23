@@ -266,7 +266,7 @@ function tune(s, step = 0) {
   if (!step) source = queue;
   if (source !== headphoneList) origin = [...source()];
   dir = step; if (!step) fails = 0;
-  tunedAt = Date.now(); hushVoice(); clearTimeout(surfTimer);   // the next station gets its own full time on air
+  switched = true; tunedAt = Date.now(); hushVoice(); clearTimeout(surfTimer);   // the next station gets its own full time on air
   if (secure && !/^https:/i.test(s.url) && step) { fails++; if (fails < source().length) { current = s; return hop(step, source); } }
   retries = 0; current = s;
   $('name').textContent = s.name; $('meta').replaceChildren(...about(s));
@@ -335,7 +335,9 @@ audio.addEventListener('playing', () => {
   if (!first) return;
   api('url/' + current.id).catch(() => {});     // counts the listen for the community ranking
   hist = [current, ...hist.filter(h => h.id !== current.id)].slice(0, 50); store.set('hist', hist);
-  if (surfing) { armSurf(); announce(current); }
+  if (surfing) armSurf();
+  // Going on after a pause or a dropped line is not a switch, and the alarm does not talk.
+  const fresh = switched; switched = false; if (surfing || fresh && !rang && $('tell').value === '2') announce(current);
 });
 audio.addEventListener('waiting', () => {
   if (!wanted || !heard) return;
@@ -353,12 +355,13 @@ audio.addEventListener('pause', () => {
   if (!wanted || !heard || audio.ended || !audio.getAttribute('src')) return;
   // On phones the voice itself may pause the radio, also a moment after it has finished: go on after it.
   if (talking) { if (!cutByTalk) note(T('голос остановил радио')); cutByTalk = true; return; }
-  if (surfing && Date.now() - talkedAt < 1500) { setTimeout(goOn, 300); return; }
+  if (Date.now() - talkedAt < 1500) { setTimeout(goOn, 300); return; }
   surfCut = surfing;
   stopSurf(); clearTimeout(watchdog); wanted = false; cutOff = true; icon(); say(T('Пауза')); note(T('браузер сам остановил звук'));
 });
 
 /* ---------- auto surfing ---------- */
+let switched = false;                           // a station was just chosen and has not been named yet
 let surfCut = false, tunedAt = 0;               // surfCut: a call or another sound broke the surfing off
 let surfing = false, surfTimer = 0, surfTab = 'all', surfRoute = [];
 // Surfing keeps to the list it was started from, so looking at the map or another tab does not end it.
@@ -369,7 +372,7 @@ function surfList() {
 }
 function armSurf(extra = 0) { clearTimeout(surfTimer); surfTimer = setTimeout(() => surfing && hop(1, surfList), $('step').value * 1000 + extra); }
 
-// While surfing, the device's own voice says the station and its country over the lowered radio. Free, no service of ours involved.
+// While surfing and, if chosen, after every switch by hand, the device's own voice says the station and its country over the lowered radio. Free, no service of ours involved.
 const voice = window.speechSynthesis;
 let talking = 0, talkTimer = 0, talkId = 0, cutByTalk = false;
 const SCRIPTS = [[/\p{Script=Cyrillic}/u, 'ru'], [/\p{Script=Hebrew}/u, 'he'], [/\p{Script=Arabic}/u, 'ar'], [/\p{Script=Greek}/u, 'el'], [/[\p{Script=Hiragana}\p{Script=Katakana}]/u, 'ja'], [/\p{Script=Han}/u, 'zh'], [/\p{Script=Hangul}/u, 'ko']];
@@ -443,7 +446,7 @@ function talk(lines, report = () => {}, delay = 0, plainTry = false) {
   const asked = Date.now(); talkTimer = setTimeout(begun, 3500 + wait);
 }
 // A locked iPhone does not speak, and silencing the radio there would let it put the whole page to sleep.
-const tellOn = () => (voice || recorded()) && !(document.hidden && !canLower) && $('tell').value === '1' && !(sleepAt && sleepAt - Date.now() < 30000);
+const tellOn = () => (voice || recorded()) && !(document.hidden && !canLower) && $('tell').value !== '0' && !(sleepAt && sleepAt - Date.now() < 30000);
 // Chrome on Android never lets a page speak while the screen is off, but it does play sound files. So for that case the
 // station and country names are recorded in advance (voice/, made by tools/voice-record.py) and played over the lowered radio.
 // "Desktop site" mode hides the word Android, the platform name still tells a phone from a computer.
@@ -486,13 +489,12 @@ function linesFor(s) {
 function announce(s, delay = 800) {
   if (!tellOn()) return;
   const after = () => { if (surfing && current === s) armSurf(); };
-  if (recorded()) { armSurf(22000); return playClips(s, after, delay); }
-  const lines = linesFor(s); if (!lines.length) return;
-  armSurf(22000);
-  talk(lines, after, delay);
+  if (surfing) armSurf(22000);
+  if (recorded()) return playClips(s, after, delay);
+  const lines = linesFor(s); if (lines.length) talk(lines, after, delay);
 }
 const tellNote = t => { $('tellnote').textContent = t || ''; $('tellnote').hidden = !t; };
-$('tell').onchange = () => { store.set('tell', $('tell').value); if ($('tell').value !== '1') hushVoice(); };
+$('tell').onchange = () => { store.set('tell2', $('tell').value); if ($('tell').value === '0') hushVoice(); };
 $('telltest').onclick = () => {
   if (!voice) return tellNote(T('Этот браузер не умеет говорить. Откройте сайт в Chrome или Safari, не внутри другого приложения.'));
   const full = 'log' in document.documentElement.dataset; tellNote(full ? T('Проверяю голос…') : '');
@@ -747,7 +749,7 @@ addEventListener('resize', () => mark(false));
   const country = f.country ?? 'EU';
   fillCountries(country && country !== 'EU' && !EUROPE.includes(country) ? [country] : []); $('country').value = country; drawQuick();
   $('buds').value = store.get('swipe') === 'fav' ? 'fav' : 'from'; $('buds').onchange = () => store.set('swipe', $('buds').value);
-  $('tell').value = store.get('tell', '1'); $('step').value = store.get('step', '20'); $('vol').value = store.get('vol', 80); audio.volume = $('vol').value / 100;
+  $('tell').value = store.get('tell2', store.get('tell', '1') === '0' ? '0' : '2'); $('step').value = store.get('step', '20'); $('vol').value = store.get('vol', 80); audio.volume = $('vol').value / 100;
   drawGenres();
   $('alarm').value = store.get('alarm', '07:30'); if (store.get('alarmAt', 0)) setAlarm(store.get('alarmAt', 0));
   const last = store.get('last', null);

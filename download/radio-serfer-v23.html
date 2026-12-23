@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-version="22">
+<html lang="ru" data-version="23">
 <head>
 <meta charset="utf-8">
 <title>Радиосёрфер</title>
@@ -154,7 +154,7 @@ h2{font-size:18px;-webkit-line-clamp:1}
     <label class="buds">Кнопки наушников листают <select id="buds"><option value="from">список, откуда включена станция</option><option value="fav">только избранное</option></select></label>
     <label>Громкость <input id="vol" type="range" min="0" max="100" value="80"></label>
     <label>Таймер сна <select id="sleep"><option value="0">выключен</option><option value="15">15 минут</option><option value="30">30 минут</option><option value="60">1 час</option><option value="90">1,5 часа</option></select></label>
-    <label>Сёрфинг: по <select id="step"><option value="10">10 секунд</option><option value="20" selected>20 секунд</option><option value="40">40 секунд</option></select></label>
+    <label>Сёрфинг: по <select id="step"><option value="10">10 секунд</option><option value="20" selected>20 секунд</option><option value="40">40 секунд</option><option value="60">1 минута</option></select></label>
     <div class="alarm"><label for="tell">Называть станции</label><span><select id="tell"><option value="1">в сёрфинге</option><option value="0">не называть</option></select><select id="voicepick" aria-label="Голос" hidden></select><button id="telltest" class="debug" type="button">Проверить голос</button></span></div>
     <p id="tellnote" role="status" hidden></p>
     <div class="alarm"><label for="alarm">Будильник</label><span><input id="alarm" type="time" value="07:30" required><button id="alarmset" type="button" aria-pressed="false">Включить</button></span></div>
@@ -256,7 +256,7 @@ const EN = {
   'Этот браузер не умеет говорить. Откройте сайт в Chrome или Safari, не внутри другого приложения.': 'This browser cannot speak. Open the site in Chrome or Safari, not inside another app.',
   'Браузер произнёс «Голос работает». Если вы не услышали, прибавьте громкость и выключите беззвучный режим.': 'The browser said “The voice works”. If you did not hear it, turn the volume up and silent mode off.',
   'Голос не запустился ({0}, голосов: {1}). Проверьте, что в настройках устройства включён синтез речи и загружен голос.': 'The voice did not start ({0}, voices: {1}). Check that text-to-speech is on in the device settings and a voice is downloaded.',
-  '10 секунд': '10 seconds', '20 секунд': '20 seconds', '40 секунд': '40 seconds',
+  '10 секунд': '10 seconds', '20 секунд': '20 seconds', '40 секунд': '40 seconds', '1 минута': '1 minute',
   'Будильник': 'Alarm', 'Включить': 'Turn on', 'Выключить': 'Turn off', 'Слушать радио': 'Listen to the radio', 'Ещё 10 минут': '10 more minutes', 'Будильник, ': 'Alarm, ',
   'Зазвонит в {0}, через {1}. Не закрывайте Радиосёрфер и не выключайте звук на устройстве.': 'Rings at {0}, in {1}. Keep Radio Surfer open and the sound on your device turned on.',
   '{0} ч {1} мин': '{0} h {1} min', '{0} мин': '{0} min', 'Будильник на {0} пропущен: приложение спало': 'The {0} alarm was missed: the app was asleep',

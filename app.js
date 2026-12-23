@@ -275,9 +275,21 @@ function tune(s, step = 0) {
   mark(); session(); start();
   $('where').hidden = !s.at && !s.cc; globe.go();
 }
+// While a station connects, the page has no sound of its own, and Chrome takes it off the system's media controls: Windows
+// then has nothing to hand the headphones' command to, or hands it to another tab. YouTube has no such gap. So on a computer
+// a silent clip plays from the old sound to the new one.
+const bridge = new Audio(); bridge.loop = true;
+let crossing = false;
+const canBridge = () => { if (ANDROID || !canLower || navigator.maxTouchPoints > 0 && !/Windows/.test(navigator.userAgent)) return false; if (!bridge.src) bridge.src = silence; return true; };
 async function start() {
   const my = ++token, s = current;
-  detach(); wanted = true; heard = false; cutOff = false; icon(); say(T('Настраиваюсь…'));
+  wanted = true; heard = false; cutOff = false; icon(); say(T('Настраиваюсь…'));
+  if (canBridge() && audio.getAttribute('src')) {
+    clearTimeout(watchdog); crossing = true; audio.pause();
+    await Promise.race([bridge.play().catch(() => {}), new Promise(ok => setTimeout(ok, 400))]);
+    if (my !== token) return;
+  }
+  crossing = false; detach();
   watchdog = setTimeout(() => my === token && fail(), 12000);
   try {
     const isHls = s.hls || /\.m3u8(\?|$)/i.test(s.url);
@@ -303,7 +315,7 @@ function fail() {
   } else if (dir && ++fails < 8 && source().length > 1) { say(T('Станция молчит, ищу дальше…')); return hop(dir, source); }
   stopSurf(); stop(); say(secure && !/^https:/i.test(current.url) ? T('Эта станция играет только в файле для компьютера') : T('Станция не отвечает'));
 }
-function stop(full = false) { wanted = false; cutOff = false; token++; full ? release() : hold(); icon(); if (current) say(T('Пауза')); }
+function stop(full = false) { wanted = false; cutOff = false; crossing = false; token++; full ? release() : hold(); bridge.pause(); icon(); if (current) say(T('Пауза')); }
 const resume = () => { if (wanted) return; if (!current) return toggle(); dir = 0; retries = 0; start(); };
 const pause = () => { if (wanted) { hush(); stopSurf(); stop(); } };
 function toggle() {
@@ -329,8 +341,8 @@ function icon() {
 }
 audio.addEventListener('playing', () => {
   if (cutOff && !wanted) { const again = surfCut; surfCut = false; resume(); if (again) surfOn(); return; }   // the phone gave the sound back after a call
-  if (!wanted || holding) return;
-  clearTimeout(watchdog); const first = !heard; heard = true; fails = 0; retries = 0;
+  if (!wanted || holding || crossing) return;
+  bridge.pause(); clearTimeout(watchdog); const first = !heard; heard = true; fails = 0; retries = 0;
   say(surfing ? T('Сёрфинг: в эфире') : T('В эфире'));
   if (!first) return;
   api('url/' + current.id).catch(() => {});     // counts the listen for the community ranking
@@ -345,6 +357,7 @@ audio.addEventListener('waiting', () => {
   const my = token; watchdog = setTimeout(() => my === token && fail(), 15000);
 });
 audio.addEventListener('error', () => {
+  if (crossing) return;
   // The station closed the connection during a pause; the clip keeps the media controls alive.
   if (plain && !wanted) { heard = false; note(T('станция закрыла связь на паузе')); return hold(); }
   if (wanted && audio.getAttribute('src') && !hls) fail(); });
@@ -667,6 +680,7 @@ $('copylog').onclick = async () => {
   try { await navigator.clipboard.writeText($('log').value); } catch { $('log').select(); document.execCommand('copy'); }
   $('copylog').textContent = T('Скопировано'); setTimeout(() => { $('copylog').textContent = T('Скопировать журнал'); }, 2000);
 };
+document.addEventListener('visibilitychange', () => note(document.hidden ? T('радио ушло на задний план') : T('радио снова на экране')));
 navigator.mediaDevices?.addEventListener?.('devicechange', () => note(T('Windows: изменились звуковые устройства')));
 if ('mediaSession' in navigator) for (const [a, [label, run]] of Object.entries(COMMANDS)) try {
   navigator.mediaSession.setActionHandler(a, () => {

@@ -110,6 +110,6 @@ h2{font-size:18px;-webkit-line-clamp:1}
 #tuner:not(.open) :is(.dialbox,.extras,#where,#surf[aria-pressed=false]),#tuner #buddy,#tuner #journal,.extras .buds{display:none}
 .controls{gap:16px}#tuner.open .controls{gap:9px}#play{width:60px;height:60px}#play svg{width:28px;height:28px}#surf{padding:0 14px;font-size:15px}
 .dialbox{margin-block:6px 12px}#dial{height:98px}
-.extras{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-top:12px}.extras label{flex-direction:column;align-items:flex-start;gap:4px}.extras select,#vol{width:100%}.extras #tell{width:auto}#vol{height:36px}.alarm{flex-direction:column;align-items:flex-start;gap:4px}.alarm label{min-height:0}#alarmnote,#tellnote{grid-column:1/-1;text-align:left}.alarm{grid-column:1/-1}
+.extras{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-top:12px}.extras label{flex-direction:column;align-items:flex-start;gap:4px}.extras select,#vol{width:100%}.extras :is(#tell,#voicepick){width:auto;max-width:100%}.alarm span{flex-wrap:wrap}#vol{height:36px}.alarm{flex-direction:column;align-items:flex-start;gap:4px}.alarm label{min-height:0}#alarmnote,#tellnote{grid-column:1/-1;text-align:left}.alarm{grid-column:1/-1}
 }
 @media(max-width:380px){.controls{gap:7px}#surf{font-size:14px;padding:0 10px}}

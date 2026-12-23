@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-version="17">
+<html lang="ru" data-version="18">
 <head>
 <meta charset="utf-8">
 <title>Радиосёрфер</title>
@@ -38,7 +38,7 @@
     <label>Громкость <input id="vol" type="range" min="0" max="100" value="80"></label>
     <label>Таймер сна <select id="sleep"><option value="0">выключен</option><option value="15">15 минут</option><option value="30">30 минут</option><option value="60">1 час</option><option value="90">1,5 часа</option></select></label>
     <label>Сёрфинг: по <select id="step"><option value="10">10 секунд</option><option value="20" selected>20 секунд</option><option value="40">40 секунд</option></select></label>
-    <div class="alarm"><label for="tell">Называть станции</label><span><select id="tell"><option value="1">в сёрфинге</option><option value="0">не называть</option></select><button id="telltest" type="button">Проверить голос</button></span></div>
+    <div class="alarm"><label for="tell">Называть станции</label><span><select id="tell"><option value="1">в сёрфинге</option><option value="0">не называть</option></select><select id="voicepick" aria-label="Голос" hidden></select><button id="telltest" type="button">Проверить голос</button></span></div>
     <p id="tellnote" role="status" hidden></p>
     <div class="alarm"><label for="alarm">Будильник</label><span><input id="alarm" type="time" value="07:30" required><button id="alarmset" type="button" aria-pressed="false">Включить</button></span></div>
     <p id="alarmnote" role="status" hidden></p>

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-version="20">
+<html lang="ru" data-version="21">
 <head>
 <meta charset="utf-8">
 <title>Радиосёрфер</title>
@@ -52,6 +52,7 @@ h2{font:600 clamp(26px,5.4vw,50px)/1.12 Unbounded,system-ui,sans-serif;margin:0;
 .alarm,.alarm span{display:flex;align-items:center;gap:8px}#alarm,#alarmset,#telltest{height:40px;border:0;border-radius:8px;padding:0 10px;font-size:16px;background:var(--deep);color:#fff;color-scheme:dark}#alarmset[aria-pressed=true]{background:#fff;color:var(--blue)}#alarmnote,#tellnote{flex-basis:100%;margin:0;text-align:center}#alarmnote[hidden],#tellnote[hidden],#bell[hidden]{display:none}#bell{font:500 13px/1 'Golos Text',system-ui,sans-serif;white-space:nowrap}
 .ringrow{display:grid;gap:10px;margin-top:16px}.ringrow button{min-height:52px;border-radius:26px;border:2px solid var(--blue);background:none;font-weight:600}.ringrow .main{background:var(--blue);color:#fff}
 .extras select{background:var(--deep);border:0;border-radius:8px;padding:8px;font-size:16px}
+.debug:not([data-log] *){display:none!important}
 #buddy{margin:10px 16px 0;text-align:center;font-size:14px;color:#dfe5ff}
 #journal{max-width:760px;margin:0 auto;padding:0 16px;text-align:center;font-size:14px}#log{display:block;width:100%;background:var(--deep);color:#fff;border:0;border-radius:10px;padding:12px;font:13px/1.5 ui-monospace,Consolas,monospace}#copylog{margin-top:10px;min-height:44px;border:0;border-radius:22px;padding:0 20px;background:#fff;color:var(--blue);font-weight:600}
 #vol{accent-color:var(--sun);width:120px}
@@ -153,13 +154,13 @@ h2{font-size:18px;-webkit-line-clamp:1}
     <label>Громкость <input id="vol" type="range" min="0" max="100" value="80"></label>
     <label>Таймер сна <select id="sleep"><option value="0">выключен</option><option value="15">15 минут</option><option value="30">30 минут</option><option value="60">1 час</option><option value="90">1,5 часа</option></select></label>
     <label>Сёрфинг: по <select id="step"><option value="10">10 секунд</option><option value="20" selected>20 секунд</option><option value="40">40 секунд</option></select></label>
-    <div class="alarm"><label for="tell">Называть станции</label><span><select id="tell"><option value="1">в сёрфинге</option><option value="0">не называть</option></select><select id="voicepick" aria-label="Голос" hidden></select><button id="telltest" type="button">Проверить голос</button></span></div>
+    <div class="alarm"><label for="tell">Называть станции</label><span><select id="tell"><option value="1">в сёрфинге</option><option value="0">не называть</option></select><select id="voicepick" aria-label="Голос" hidden></select><button id="telltest" class="debug" type="button">Проверить голос</button></span></div>
     <p id="tellnote" role="status" hidden></p>
     <div class="alarm"><label for="alarm">Будильник</label><span><input id="alarm" type="time" value="07:30" required><button id="alarmset" type="button" aria-pressed="false">Включить</button></span></div>
     <p id="alarmnote" role="status" hidden></p>
   </div>
-  <p id="buddy">Команд с наушников пока не было</p>
-  <details id="journal"><summary>Журнал работы</summary>
+  <p id="buddy" class="debug">Команд с наушников пока не было</p>
+  <details id="journal" class="debug"><summary>Журнал работы</summary>
     <textarea id="log" readonly rows="8" aria-label="Журнал работы">Команд пока не было</textarea>
     <button id="copylog">Скопировать журнал</button>
   </details>
@@ -2796,6 +2797,8 @@ const QUICK = [['EU', T('Вся Европа')], ['RU', T('Россия')], ['LV
 
 // The number lives in one place: data-version in index.html.
 const VERSION = +document.documentElement.dataset.version;
+// The activity log and the voice test are for finding faults: they show only on a page opened with ?log.
+if (new URLSearchParams(location.search).has('log')) document.documentElement.dataset.log = '';
 $('ver').textContent = T('версия ') + VERSION;
 
 /* ---------- phones set to "desktop site" ---------- */
@@ -3236,12 +3239,12 @@ function announce(s, delay = 800) {
   armSurf(22000);
   talk(lines, () => { if (surfing && current === s) armSurf(); }, delay);
 }
-const tellNote = t => { $('tellnote').textContent = t; $('tellnote').hidden = !t; };
+const tellNote = t => { $('tellnote').textContent = t || ''; $('tellnote').hidden = !t; };
 $('tell').onchange = () => { store.set('tell', $('tell').value); if ($('tell').value !== '1') hushVoice(); };
 $('telltest').onclick = () => {
   if (!voice) return tellNote(T('Этот браузер не умеет говорить. Откройте сайт в Chrome или Safari, не внутри другого приложения.'));
-  tellNote(T('Проверяю голос…'));
-  talk([[T('Голос работает'), LANG]], (ok, why) => tellNote(ok ? T('Браузер произнёс «Голос работает». Если вы не услышали, прибавьте громкость и выключите беззвучный режим.')
+  const full = 'log' in document.documentElement.dataset; tellNote(full ? T('Проверяю голос…') : '');
+  talk([[T('Голос работает'), LANG]], (ok, why) => tellNote(ok ? full && T('Браузер произнёс «Голос работает». Если вы не услышали, прибавьте громкость и выключите беззвучный режим.')
     : T('Голос не запустился ({0}, голосов: {1}). Проверьте, что в настройках устройства включён синтез речи и загружен голос.', why, voice.getVoices().length)));
 };
 

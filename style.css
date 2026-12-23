@@ -40,6 +40,7 @@ h2{font:600 clamp(26px,5.4vw,50px)/1.12 Unbounded,system-ui,sans-serif;margin:0;
 .alarm,.alarm span{display:flex;align-items:center;gap:8px}#alarm,#alarmset,#telltest{height:40px;border:0;border-radius:8px;padding:0 10px;font-size:16px;background:var(--deep);color:#fff;color-scheme:dark}#alarmset[aria-pressed=true]{background:#fff;color:var(--blue)}#alarmnote,#tellnote{flex-basis:100%;margin:0;text-align:center}#alarmnote[hidden],#tellnote[hidden],#bell[hidden]{display:none}#bell{font:500 13px/1 'Golos Text',system-ui,sans-serif;white-space:nowrap}
 .ringrow{display:grid;gap:10px;margin-top:16px}.ringrow button{min-height:52px;border-radius:26px;border:2px solid var(--blue);background:none;font-weight:600}.ringrow .main{background:var(--blue);color:#fff}
 .extras select{background:var(--deep);border:0;border-radius:8px;padding:8px;font-size:16px}
+.debug:not([data-log] *){display:none!important}
 #buddy{margin:10px 16px 0;text-align:center;font-size:14px;color:#dfe5ff}
 #journal{max-width:760px;margin:0 auto;padding:0 16px;text-align:center;font-size:14px}#log{display:block;width:100%;background:var(--deep);color:#fff;border:0;border-radius:10px;padding:12px;font:13px/1.5 ui-monospace,Consolas,monospace}#copylog{margin-top:10px;min-height:44px;border:0;border-radius:22px;padding:0 20px;background:#fff;color:var(--blue);font-weight:600}
 #vol{accent-color:var(--sun);width:120px}

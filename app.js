@@ -13,6 +13,8 @@ const QUICK = [['EU', T('Вся Европа')], ['RU', T('Россия')], ['LV
 
 // The number lives in one place: data-version in index.html.
 const VERSION = +document.documentElement.dataset.version;
+// The activity log and the voice test are for finding faults: they show only on a page opened with ?log.
+if (new URLSearchParams(location.search).has('log')) document.documentElement.dataset.log = '';
 $('ver').textContent = T('версия ') + VERSION;
 
 /* ---------- phones set to "desktop site" ---------- */
@@ -453,12 +455,12 @@ function announce(s, delay = 800) {
   armSurf(22000);
   talk(lines, () => { if (surfing && current === s) armSurf(); }, delay);
 }
-const tellNote = t => { $('tellnote').textContent = t; $('tellnote').hidden = !t; };
+const tellNote = t => { $('tellnote').textContent = t || ''; $('tellnote').hidden = !t; };
 $('tell').onchange = () => { store.set('tell', $('tell').value); if ($('tell').value !== '1') hushVoice(); };
 $('telltest').onclick = () => {
   if (!voice) return tellNote(T('Этот браузер не умеет говорить. Откройте сайт в Chrome или Safari, не внутри другого приложения.'));
-  tellNote(T('Проверяю голос…'));
-  talk([[T('Голос работает'), LANG]], (ok, why) => tellNote(ok ? T('Браузер произнёс «Голос работает». Если вы не услышали, прибавьте громкость и выключите беззвучный режим.')
+  const full = 'log' in document.documentElement.dataset; tellNote(full ? T('Проверяю голос…') : '');
+  talk([[T('Голос работает'), LANG]], (ok, why) => tellNote(ok ? full && T('Браузер произнёс «Голос работает». Если вы не услышали, прибавьте громкость и выключите беззвучный режим.')
     : T('Голос не запустился ({0}, голосов: {1}). Проверьте, что в настройках устройства включён синтез речи и загружен голос.', why, voice.getVoices().length)));
 };
 

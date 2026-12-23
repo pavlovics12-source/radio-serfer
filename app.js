@@ -391,7 +391,7 @@ function goOn() {
 function lower() { if (canLower) audio.volume = $('vol').value / 400; else audio.muted = true; }
 function hushVoice() {
   clearTimeout(talkTimer); if (!talking) return;
-  talking = 0; talkId++; voice.cancel(); if (!rang) audio.volume = $('vol').value / 100;
+  talking = 0; talkId++; voice?.cancel(); teller.pause(); if (!rang) audio.volume = $('vol').value / 100;
   audio.muted = false;
   cutByTalk = false; talkedAt = Date.now(); goOn(); setTimeout(goOn, 1200);
 }
@@ -443,7 +443,40 @@ function talk(lines, report = () => {}, delay = 0, plainTry = false) {
   const asked = Date.now(); talkTimer = setTimeout(begun, 3500 + wait);
 }
 // A locked iPhone does not speak, and silencing the radio there would let it put the whole page to sleep.
-const tellOn = () => voice && !(document.hidden && !canLower) && $('tell').value === '1' && !(sleepAt && sleepAt - Date.now() < 30000);
+const tellOn = () => (voice || recorded()) && !(document.hidden && !canLower) && $('tell').value === '1' && !(sleepAt && sleepAt - Date.now() < 30000);
+// Chrome on Android never lets a page speak while the screen is off, but it does play sound files. So for that case the
+// station and country names are recorded in advance (voice/, made by tools/voice-record.py) and played over the lowered radio.
+// "Desktop site" mode hides the word Android, the platform name still tells a phone from a computer.
+const ANDROID = /Android/i.test(navigator.userAgent) || /^Linux (arm|aarch)/i.test(navigator.platform) && navigator.maxTouchPoints > 0;
+const teller = new Audio(); teller.preload = 'auto';
+const recorded = () => ANDROID && secure && document.hidden;
+async function clipsFor(s) {
+  const name = spoken(s.name), l = SCRIPTS.find(([r]) => r.test(name))?.[1] || 'en', list = [];
+  if (name) {
+    const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(l + '|' + name.toLowerCase()));
+    const k = [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('');
+    list.push(`voice/${k.slice(0, 2)}/${k.slice(2, 12)}.mp3`);
+  }
+  if (/^[A-Z]{2}$/.test(s.cc)) list.push(`voice/c-${LANG}-${s.cc}.mp3`);
+  return list;
+}
+// A name without a recording is skipped, the country is still said.
+async function playClips(s, report, delay) {
+  hushVoice(); const my = ++talkId, list = await clipsFor(s);
+  await new Promise(ok => setTimeout(ok, delay));
+  if (my !== talkId || !wanted || current !== s) return;
+  talking = 1; lower();
+  for (const src of list) {
+    await new Promise(ok => {
+      let last = setTimeout(ok, 7000);
+      const end = why => { clearTimeout(last); if (why && my === talkId) note(T('голос: ') + why); ok(); };
+      teller.onended = () => end(); teller.onerror = () => end(T('нет записи')); teller.onpause = () => { if (my !== talkId) end(); };
+      teller.volume = 1; teller.src = src; teller.play().catch(e => { if (e.name !== 'AbortError' && e.name !== 'NotSupportedError') end(e.name); });
+    });
+    if (my !== talkId) return;
+  }
+  hushVoice(); report(true);
+}
 function linesFor(s) {
   const name = spoken(s.name), script = SCRIPTS.find(([r]) => r.test(name))?.[1] || 'en';
   // Without a voice for the name's alphabet only the country is said.
@@ -451,9 +484,12 @@ function linesFor(s) {
 }
 // A station that has just come on swallows the first word, so the voice waits a little; the time on air is counted from its end.
 function announce(s, delay = 800) {
-  if (!tellOn()) return; const lines = linesFor(s); if (!lines.length) return;
+  if (!tellOn()) return;
+  const after = () => { if (surfing && current === s) armSurf(); };
+  if (recorded()) { armSurf(22000); return playClips(s, after, delay); }
+  const lines = linesFor(s); if (!lines.length) return;
   armSurf(22000);
-  talk(lines, () => { if (surfing && current === s) armSurf(); }, delay);
+  talk(lines, after, delay);
 }
 const tellNote = t => { $('tellnote').textContent = t || ''; $('tellnote').hidden = !t; };
 $('tell').onchange = () => { store.set('tell', $('tell').value); if ($('tell').value !== '1') hushVoice(); };

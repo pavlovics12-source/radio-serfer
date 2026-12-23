@@ -19,7 +19,7 @@ const EN = {
   'Кнопки наушников листают': 'Headphone buttons browse', 'список, откуда включена станция': 'the list the station came from', 'только избранное': 'favourites only',
   'Громкость': 'Volume', 'Таймер сна': 'Sleep timer', 'выключен': 'off', '15 минут': '15 minutes', '30 минут': '30 minutes', '1 час': '1 hour', '1,5 часа': '1.5 hours',
   'Сёрфинг: по': 'Surfing: every', 'Называть станции': 'Say station names', 'в сёрфинге': 'while surfing', 'не называть': 'never', 'Голос': 'Voice', 'Проверить голос': 'Test the voice', 'Голос работает': 'The voice works', 'радио стояло после голоса, продолжаю': 'the radio had stopped after the voice, going on', 'голос остановил радио': 'the voice paused the radio', 'сёрфинг застрял, иду дальше': 'surfing got stuck, moving on', 'браузер не дал включить звук': 'the browser refused to start the sound', 'Журнал работы': 'Activity log',
-  'Проверяю голос…': 'Testing the voice…', 'голос: ': 'voice: ',
+  'Проверяю голос…': 'Testing the voice…', 'голос: ': 'voice: ', 'нет записи': 'no recording',
   'Этот браузер не умеет говорить. Откройте сайт в Chrome или Safari, не внутри другого приложения.': 'This browser cannot speak. Open the site in Chrome or Safari, not inside another app.',
   'Браузер произнёс «Голос работает». Если вы не услышали, прибавьте громкость и выключите беззвучный режим.': 'The browser said “The voice works”. If you did not hear it, turn the volume up and silent mode off.',
   'Голос не запустился ({0}, голосов: {1}). Проверьте, что в настройках устройства включён синтез речи и загружен голос.': 'The voice did not start ({0}, voices: {1}). Check that text-to-speech is on in the device settings and a voice is downloaded.',

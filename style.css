@@ -33,7 +33,7 @@ h2{font:600 clamp(26px,5.4vw,50px)/1.12 Unbounded,system-ui,sans-serif;margin:0;
 .round{width:48px;height:48px;border-radius:50%;border:0;background:var(--deep);color:#fff;padding:0;flex:none}
 #fav[aria-pressed=true]{color:var(--sun)}#fav[aria-pressed=true] svg{fill:currentColor}
 #play{width:76px;height:76px;border-radius:50%;border:0;background:var(--sun);color:#0c1238;flex:none;padding:0}#play svg{width:34px;height:34px}
-#surf{height:48px;border-radius:24px;border:2px solid #fff;background:none;padding:0 16px;font-weight:600}
+#surf{flex:none;white-space:nowrap;height:48px;border-radius:24px;border:2px solid #fff;background:none;padding:0 16px;font-weight:600}
 #surf[aria-pressed=true]{background:#fff;color:var(--blue)}
 .extras{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 24px;margin-top:16px;font-size:14px}
 .extras label{display:flex;align-items:center;gap:8px;min-height:44px}
@@ -113,4 +113,4 @@ h2{font-size:18px;-webkit-line-clamp:1}
 .dialbox{margin-block:6px 12px}#dial{height:98px}
 .extras{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-top:12px}.extras label{flex-direction:column;align-items:flex-start;gap:4px}.extras select,#vol{width:100%}.extras :is(#tell,#voicepick){width:auto;max-width:100%}.alarm span{flex-wrap:wrap}#vol{height:36px}.alarm{flex-direction:column;align-items:flex-start;gap:4px}.alarm label{min-height:0}#alarmnote,#tellnote{grid-column:1/-1;text-align:left}.alarm{grid-column:1/-1}
 }
-@media(max-width:380px){.controls{gap:7px}#surf{font-size:14px;padding:0 10px}}
+@media(max-width:380px){.controls,#tuner.open .controls{gap:7px}#tuner .round{width:42px;height:42px}#tuner #play{width:54px;height:54px}#surf{font-size:14px;padding:0 10px}}

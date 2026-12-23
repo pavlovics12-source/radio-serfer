@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-version="14">
+<html lang="ru" data-version="15">
 <head>
 <meta charset="utf-8">
 <title>Радиосёрфер</title>
@@ -15,7 +15,7 @@
 </head>
 <body>
 <div id="bar">
-  <div class="top"><h1>Радиосёрфер <span id="ver"></span> <span id="bell" hidden></span></h1><p id="status" role="status">Загружаю станции…</p></div>
+  <div class="top"><h1>Радиосёрфер <span class="sub"><span id="ver"></span> <span id="bell" hidden></span></span></h1><p id="status" role="status">Загружаю станции…</p><button id="ui" type="button"></button></div>
   <p id="newer" hidden></p>
 </div>
 <header id="tuner">
@@ -111,6 +111,7 @@
   <div class="ringrow"><button class="main" value="go">Слушать радио</button><button value="snooze">Ещё 10 минут</button><button value="off">Выключить</button></div>
 </form></dialog>
 <audio id="audio" preload="none"></audio>
+<script src="lang.js"></script>
 <script src="vendor.js"></script>
 <script src="geo.js"></script>
 <script src="map.js"></script>

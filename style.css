@@ -8,6 +8,7 @@ button,summary,.btn{cursor:pointer}
 main :focus-visible{outline-color:light-dark(#1636c9,#ffd60a)}
 #bar{background:var(--blue);color:#fff;padding-top:max(16px,env(safe-area-inset-top));user-select:none}
 .phone{display:none!important}
+#ui{flex:none;min-width:44px;height:36px;border:2px solid #ffffff80;border-radius:18px;background:none;font-size:14px;font-weight:600}
 #tuner{user-select:none;-webkit-user-select:none;background:var(--blue);color:#fff;padding:0 0 20px;color-scheme:dark}
 .top,.now,.controls,.extras,main,footer{max-width:1080px;margin-inline:auto;padding-inline:max(16px,env(safe-area-inset-left))}
 .top{display:flex;justify-content:space-between;gap:16px;align-items:baseline}
@@ -101,7 +102,7 @@ li .st{grid-template-columns:minmax(0,1fr)}
 #globe{height:calc(46vh/var(--z,1))}
 #tuner{position:fixed;inset:auto 0 0;z-index:5;padding:10px 0 calc(12px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0;box-shadow:0 -6px 24px #0003}
 .now{padding-block:0 8px;padding-right:68px;text-align:left}
-h1{white-space:nowrap;font-size:15px}#ver{font-size:13px;margin-left:4px}#status{font-size:13px;line-height:1.25}
+.top{align-items:center;gap:10px}h1{white-space:nowrap;font-size:15px}.sub{display:block;margin-top:4px;line-height:1}#ver{font-size:13px;margin-left:0}#status{margin-left:auto}#status{font-size:13px;line-height:1.25}
 h2{font-size:18px;-webkit-line-clamp:1}
 #meta{margin-top:2px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #expand{position:absolute;right:10px;top:8px;width:48px;height:44px;border:0;background:none;color:#fff;padding:0;z-index:1}#expand svg{width:26px;height:26px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:2.5}

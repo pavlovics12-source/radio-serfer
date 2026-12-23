@@ -57,8 +57,8 @@ const globe = (() => {
 
   function tell() {
     note.textContent = current && place(current)
-      ? `${current.name}: ${current.at ? 'место отмечено на карте' : 'точного места в каталоге нет, показана страна'}.`
-      : pts.length ? `На карте ${pts.length.toLocaleString('ru')} самых популярных станций с известным местом.` : 'Загружаю точки…';
+      ? `${current.name}: ${current.at ? T('место отмечено на карте') : T('точного места в каталоге нет, показана страна')}.`
+      : pts.length ? T('На карте {0} самых популярных станций с известным местом.', pts.length.toLocaleString(LOCALE)) : T('Загружаю точки…');
   }
   function go() {
     if (tab !== 'map') return;
@@ -76,14 +76,14 @@ const globe = (() => {
   async function refresh() {
     const p = filterParams(), want = JSON.stringify([p, $('country').value]);
     if (want === key) return;
-    key = want; const my = ++ask; note.textContent = 'Загружаю точки…';
+    key = want; const my = ++ask; note.textContent = T('Загружаю точки…');
     try {
       const raw = await api('stations/search', { ...p, has_geo_info: true, limit: 2500 });
       if (my !== ask) return;
       const eu = $('country').value === 'EU';
       pts = raw.filter(s => !eu || EUROPE.includes(s.countrycode)).map(clean).filter(s => s.at && isWeb(s.url));
-      tell(); if (!pts.length) note.textContent = 'По этим условиям нет станций с известным местом.';
-    } catch { if (my === ask) { key = ''; note.textContent = 'Не удалось загрузить точки. Откройте карту ещё раз.'; } }
+      tell(); if (!pts.length) note.textContent = T('По этим условиям нет станций с известным местом.');
+    } catch { if (my === ask) { key = ''; note.textContent = T('Не удалось загрузить точки. Откройте карту ещё раз.'); } }
     redraw();
   }
   async function pick(x, y) {
@@ -97,14 +97,14 @@ const globe = (() => {
     const at = proj.invert([x, y]);
     if (!at || !(d3.geoDistance(at, [-rot[0], -rot[1]]) < Math.PI / 2)) return;
     const c = countries.find(f => d3.geoContains(f, at)); if (!c?.id) return;
-    const my = ++ask; note.textContent = `${countryName(c.id)}: загружаю станции…`;
+    const my = ++ask; note.textContent = T('{0}: загружаю станции…', countryName(c.id));
     try {
       const raw = await api('stations/search', { ...filterParams(), countrycode: c.id, limit: 100 });
       if (my !== ask) return;
       const seen = new Set();
       mapList = raw.map(clean).filter(s => isWeb(s.url) && !seen.has(s.url) && seen.add(s.url)); render();
-      note.textContent = mapList.length ? `${countryName(c.id)}: станции страны в списке под картой.` : `${countryName(c.id)}: по этим условиям станций нет.`;
-    } catch { if (my === ask) note.textContent = 'Каталог не отвечает.'; }
+      note.textContent = mapList.length ? T('{0}: станции страны в списке под картой.', countryName(c.id)) : T('{0}: по этим условиям станций нет.', countryName(c.id));
+    } catch { if (my === ask) note.textContent = T('Каталог не отвечает.'); }
   }
 
   // Pointer position in the canvas's own pixels, also when the page is enlarged.

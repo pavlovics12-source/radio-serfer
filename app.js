@@ -3,17 +3,17 @@ const $ = id => document.getElementById(id);
 const audio = $('audio');
 const PAGE = 60;
 const HLS_LIB = 'https://cdn.jsdelivr.net/npm/hls.js@1.7.4/dist/hls.light.min.js';
-const GENRES = [['', 'Все жанры'], ['retro', 'Ретро'], ['pop', 'Поп'], ['rock', 'Рок'], ['jazz', 'Джаз'], ['classical', 'Классика'], ['electronic', 'Электроника'], ['ambient', 'Эмбиент'], ['lounge', 'Лаундж'], ['news', 'Новости'], ['talk', 'Разговорное'], ['80s', '80-е'], ['90s', '90-е'], ['hiphop', 'Хип-хоп'], ['soul', 'Соул'], ['blues', 'Блюз'], ['metal', 'Метал'], ['folk', 'Фолк'], ['reggae', 'Регги'], ['chanson', 'Шансон']];
+const GENRES = [['', T('Все жанры')], ['retro', T('Ретро')], ['pop', T('Поп')], ['rock', T('Рок')], ['jazz', T('Джаз')], ['classical', T('Классика')], ['electronic', T('Электроника')], ['ambient', T('Эмбиент')], ['lounge', T('Лаундж')], ['news', T('Новости')], ['talk', T('Разговорное')], ['80s', T('80-е')], ['90s', T('90-е')], ['hiphop', T('Хип-хоп')], ['soul', T('Соул')], ['blues', T('Блюз')], ['metal', T('Метал')], ['folk', T('Фолк')], ['reggae', T('Регги')], ['chanson', T('Шансон')]];
 // Shown at once on a phone; the rest open with a button.
 const TOP_GENRES = ['', 'retro', 'news', 'pop', 'rock', 'jazz', 'classical', 'electronic', '80s'];
-const LANGS = [['', 'Все языки'], ['russian', 'Русский'], ['english', 'Английский'], ['german', 'Немецкий'], ['french', 'Французский'], ['spanish', 'Испанский'], ['italian', 'Итальянский'], ['portuguese', 'Португальский'], ['ukrainian', 'Украинский'], ['polish', 'Польский'], ['latvian', 'Латышский'], ['lithuanian', 'Литовский'], ['estonian', 'Эстонский'], ['hebrew', 'Иврит'], ['turkish', 'Турецкий'], ['japanese', 'Японский']];
+const LANGS = [['', T('Все языки')], ['russian', T('Русский')], ['english', T('Английский')], ['german', T('Немецкий')], ['french', T('Французский')], ['spanish', T('Испанский')], ['italian', T('Итальянский')], ['portuguese', T('Португальский')], ['ukrainian', T('Украинский')], ['polish', T('Польский')], ['latvian', T('Латышский')], ['lithuanian', T('Литовский')], ['estonian', T('Эстонский')], ['hebrew', T('Иврит')], ['turkish', T('Турецкий')], ['japanese', T('Японский')]];
 // 'EU' stands for all of Europe including Russia; it leads the country list, then the priority countries.
 const EUROPE = 'RU DE GB AT CH AL AD BY BE BA BG HR CY CZ DK EE FO FI FR GI GR GG HU IS IE IM IT JE XK LV LI LT LU MT MD MC ME NL MK NO PL PT RO SM RS SK SI ES SE TR UA VA'.split(' ');
-const QUICK = [['EU', 'Вся Европа'], ['RU', 'Россия'], ['LV', 'Латвия'], ['DE', 'Германия'], ['GB', 'Великобритания'], ['AT', 'Австрия'], ['CH', 'Швейцария'], ['', 'Весь мир']];
+const QUICK = [['EU', T('Вся Европа')], ['RU', T('Россия')], ['LV', T('Латвия')], ['DE', T('Германия')], ['GB', T('Великобритания')], ['AT', T('Австрия')], ['CH', T('Швейцария')], ['', T('Весь мир')]];
 
 // The number lives in one place: data-version in index.html.
 const VERSION = +document.documentElement.dataset.version;
-$('ver').textContent = 'версия ' + VERSION;
+$('ver').textContent = T('версия ') + VERSION;
 
 /* ---------- phones set to "desktop site" ---------- */
 // That browser setting ignores the page's phone layout and shrinks a 980 px page onto the screen.
@@ -42,7 +42,7 @@ const isFav = s => favs.some(f => f.id === s.id);
 const NOGROUP = '\u0000';
 let group = store.get('group', '');
 const groupsOf = s => Array.isArray(s.g) ? s.g : [];
-const groupNames = () => [...new Set(favs.flatMap(groupsOf))].sort((a, b) => a.localeCompare(b, 'ru'));
+const groupNames = () => [...new Set(favs.flatMap(groupsOf))].sort((a, b) => a.localeCompare(b, LOCALE));
 const favView = () => !group ? favs : favs.filter(s => group === NOGROUP ? !groupsOf(s).length : groupsOf(s).includes(group));
 
 /* ---------- station catalogue (Radio Browser) ---------- */
@@ -64,16 +64,16 @@ async function api(path, params = {}) {
   }
   throw err;
 }
-let regions; try { regions = new Intl.DisplayNames(['ru'], { type: 'region' }); } catch {}
+let regions; try { regions = new Intl.DisplayNames([LANG], { type: 'region' }); } catch {}
 const countryName = c => { try { return (c && regions?.of(c)) || c || ''; } catch { return c; } };
 const isWeb = u => /^https?:\/\//i.test(u || '');
 const clean = s => ({
-  id: s.stationuuid, name: (s.name || '').trim() || 'Без названия', url: s.url_resolved || s.url, hls: !!s.hls,
+  id: s.stationuuid, name: (s.name || '').trim() || T('Без названия'), url: s.url_resolved || s.url, hls: !!s.hls,
   cc: s.countrycode || '', tags: (s.tags || '').split(',').map(t => t.trim()).filter(Boolean).slice(0, 3).join(', '),
   codec: s.codec === 'UNKNOWN' ? '' : s.codec || '', bitrate: s.bitrate || 0,
   ...(Number.isFinite(s.geo_lat) && Number.isFinite(s.geo_long) ? { at: [s.geo_long, s.geo_lat] } : {})
 });
-const describe = s => [countryName(s.cc), s.tags, s.codec && (s.codec + (s.bitrate ? ' ' + s.bitrate + ' кбит/с' : ''))].filter(Boolean).join(' · ');
+const describe = s => [countryName(s.cc), s.tags, s.codec && (s.codec + (s.bitrate ? ' ' + s.bitrate + T(' кбит/с') : ''))].filter(Boolean).join(' · ');
 
 const about = s => [flag(s.cc), describe(s)];
 const option = (t, v) => { const o = new Option(t, v); o.prepend(flag(v)); return o; };
@@ -122,12 +122,12 @@ async function load(more = false) {
     if (my !== loading) return;
     failed = true;
     if (!more) { all = []; $('more').dataset.has = ''; }
-    say('Каталог не отвечает');
+    say(T('Каталог не отвечает'));
   }
   $('more').disabled = false;
   $('list').removeAttribute('aria-busy');
   if (tab === 'all') render();
-  if (!current && !failed) say(all.length ? 'Готово к прослушиванию' : 'Ничего не найдено');
+  if (!current && !failed) say(all.length ? T('Готово к прослушиванию') : T('Ничего не найдено'));
 }
 let failed = false;
 
@@ -142,12 +142,12 @@ function render() {
     const d = document.createElement('small'); d.append(...about(s));
     b.append(n, d); b.onclick = () => { stopSurf(); tune(queue()[i], 0); };
     const h = document.createElement('button'); h.className = 'h'; h.innerHTML = heart;
-    h.setAttribute('aria-label', 'Избранное: ' + s.name); h.setAttribute('aria-pressed', isFav(s));
+    h.setAttribute('aria-label', T('Избранное: ') + s.name); h.setAttribute('aria-pressed', isFav(s));
     h.onclick = () => toggleFav(s);
     if (tab === 'fav') {
       d.replaceChildren(flag(s.cc), [groupsOf(s).join(', '), describe(s)].filter(Boolean).join(' · '));
-      const g = document.createElement('button'); g.className = 'g'; g.textContent = 'Группы';
-      g.setAttribute('aria-label', 'Группы станции ' + s.name); g.onclick = () => editGroups(s.id);
+      const g = document.createElement('button'); g.className = 'g'; g.textContent = T('Группы');
+      g.setAttribute('aria-label', T('Группы станции ') + s.name); g.onclick = () => editGroups(s.id);
       li.classList.add('grouped'); li.append(b, g, h);
     } else li.append(b, h);
     return li;
@@ -160,7 +160,7 @@ function render() {
   }));
   $('more').hidden = tab !== 'all' || !$('more').dataset.has;
   const e = $('empty'); e.hidden = q.length > 0;
-  e.textContent = tab === 'fav' ? 'Здесь появятся станции, которые вы отметите сердечком.' : tab === 'hist' ? 'Здесь появятся станции, которые вы слушали.' : tab === 'map' ? 'Нажмите на точку, чтобы услышать станции этого места, или на страну, чтобы увидеть её список.' : failed ? 'Не удалось получить список станций. Проверьте интернет и обновите страницу.' : 'По этим условиям станций нет. Уберите один из фильтров.';
+  e.textContent = tab === 'fav' ? T('Здесь появятся станции, которые вы отметите сердечком.') : tab === 'hist' ? T('Здесь появятся станции, которые вы слушали.') : tab === 'map' ? T('Нажмите на точку, чтобы услышать станции этого места, или на страну, чтобы увидеть её список.') : failed ? T('Не удалось получить список станций. Проверьте интернет и обновите страницу.') : T('По этим условиям станций нет. Уберите один из фильтров.');
   $('favn').textContent = favs.length || '';
   mark(false);
 }
@@ -185,7 +185,7 @@ function toggleFav(s) {
 function drawGroups() {
   const names = groupNames();
   if (group && !favView().length) { group = ''; store.set('group', ''); }
-  const chips = names.length ? [['', 'Все'], ...names.map(n => [n, n]), ...(favs.some(s => !groupsOf(s).length) ? [[NOGROUP, 'Без группы']] : [])] : [];
+  const chips = names.length ? [['', T('Все')], ...names.map(n => [n, n]), ...(favs.some(s => !groupsOf(s).length) ? [[NOGROUP, T('Без группы')]] : [])] : [];
   $('groups').replaceChildren(...chips.map(([v, t]) => {
     const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', v === group);
     const n = !v ? favs.length : favs.filter(s => v === NOGROUP ? !groupsOf(s).length : groupsOf(s).includes(v)).length;
@@ -268,14 +268,14 @@ function tune(s, step = 0) {
   if (secure && !/^https:/i.test(s.url) && step) { fails++; if (fails < source().length) { current = s; return hop(step, source); } }
   retries = 0; current = s;
   $('name').textContent = s.name; $('meta').replaceChildren(...about(s));
-  document.title = s.name + ' – Радиосёрфер';
+  document.title = s.name + T(' – Радиосёрфер');
   store.set('last', s);
   mark(); session(); start();
   $('where').hidden = !s.at && !s.cc; globe.go();
 }
 async function start() {
   const my = ++token, s = current;
-  detach(); wanted = true; heard = false; cutOff = false; icon(); say('Настраиваюсь…');
+  detach(); wanted = true; heard = false; cutOff = false; icon(); say(T('Настраиваюсь…'));
   watchdog = setTimeout(() => my === token && fail(), 12000);
   try {
     const isHls = s.hls || /\.m3u8(\?|$)/i.test(s.url);
@@ -288,20 +288,20 @@ async function start() {
     await audio.play();
   } catch (e) {
     if (my !== token || e.name === 'AbortError') return;
-    if (e.name === 'NotAllowedError') { stop(true); say('Нажмите «Слушать»'); } else fail();
+    if (e.name === 'NotAllowedError') { stop(true); say(T('Нажмите «Слушать»')); } else fail();
   }
 }
 function fail() {
   token++; if (!wanted) return;
   detach();
   if (surfing && surfList().length > 1) {       // surfing never waits for a silent or dropped station: on to the next one
-    if (++fails < Math.min(surfList().length, 40)) { say('Станция молчит, ищу дальше…'); return hop(1, surfList); }
+    if (++fails < Math.min(surfList().length, 40)) { say(T('Станция молчит, ищу дальше…')); return hop(1, surfList); }
   } else if (heard || retries) {                       // a station that was playing dropped out: reconnect
-    if (retries++ < 3) { say('Связь прервалась, подключаюсь снова…'); const my = token; setTimeout(() => my === token && wanted && start(), 1500 * retries); return; }
-  } else if (dir && ++fails < 8 && source().length > 1) { say('Станция молчит, ищу дальше…'); return hop(dir, source); }
-  stopSurf(); stop(); say(secure && !/^https:/i.test(current.url) ? 'Эта станция играет только в файле для компьютера' : 'Станция не отвечает');
+    if (retries++ < 3) { say(T('Связь прервалась, подключаюсь снова…')); const my = token; setTimeout(() => my === token && wanted && start(), 1500 * retries); return; }
+  } else if (dir && ++fails < 8 && source().length > 1) { say(T('Станция молчит, ищу дальше…')); return hop(dir, source); }
+  stopSurf(); stop(); say(secure && !/^https:/i.test(current.url) ? T('Эта станция играет только в файле для компьютера') : T('Станция не отвечает'));
 }
-function stop(full = false) { wanted = false; cutOff = false; token++; full ? release() : hold(); icon(); if (current) say('Пауза'); }
+function stop(full = false) { wanted = false; cutOff = false; token++; full ? release() : hold(); icon(); if (current) say(T('Пауза')); }
 const resume = () => { if (wanted) return; if (!current) return toggle(); dir = 0; retries = 0; start(); };
 const pause = () => { if (wanted) { hush(); stopSurf(); stop(); } };
 function toggle() {
@@ -322,14 +322,14 @@ function hop(step, from = queue) {
 }
 function icon() {
   $('playicon').setAttribute('d', wanted ? 'M6 6h12v12H6z' : 'M7 4v16l13-8z');
-  $('play').setAttribute('aria-label', wanted ? 'Остановить' : 'Слушать');
+  $('play').setAttribute('aria-label', wanted ? T('Остановить') : T('Слушать'));
   if ('mediaSession' in navigator) navigator.mediaSession.playbackState = wanted ? 'playing' : 'paused';
 }
 audio.addEventListener('playing', () => {
   if (cutOff && !wanted) return resume();       // the phone gave the sound back after a call
   if (!wanted || holding) return;
   clearTimeout(watchdog); const first = !heard; heard = true; fails = 0; retries = 0;
-  say(surfing ? 'Сёрфинг: в эфире' : 'В эфире');
+  say(surfing ? T('Сёрфинг: в эфире') : T('В эфире'));
   if (!first) return;
   api('url/' + current.id).catch(() => {});     // counts the listen for the community ranking
   hist = [current, ...hist.filter(h => h.id !== current.id)].slice(0, 50); store.set('hist', hist);
@@ -337,19 +337,19 @@ audio.addEventListener('playing', () => {
 });
 audio.addEventListener('waiting', () => {
   if (!wanted || !heard) return;
-  say('Буферизация…'); clearTimeout(watchdog);
+  say(T('Буферизация…')); clearTimeout(watchdog);
   const my = token; watchdog = setTimeout(() => my === token && fail(), 15000);
 });
 audio.addEventListener('error', () => {
   // The station closed the connection during a pause; the clip keeps the media controls alive.
-  if (plain && !wanted) { heard = false; note('станция закрыла связь на паузе'); return hold(); }
+  if (plain && !wanted) { heard = false; note(T('станция закрыла связь на паузе')); return hold(); }
   if (wanted && audio.getAttribute('src') && !hls) fail(); });
 audio.addEventListener('ended', () => { if (wanted) fail(); });
 // A pause that did not come from us: a phone call, another player, headphones disconnected.
 // Leave the element alone so the phone can hand the sound back; the play button starts the live stream afresh.
 audio.addEventListener('pause', () => {
   if (!wanted || !heard || audio.ended || !audio.getAttribute('src')) return;
-  stopSurf(); clearTimeout(watchdog); wanted = false; cutOff = true; icon(); say('Пауза'); note('браузер сам остановил звук');
+  stopSurf(); clearTimeout(watchdog); wanted = false; cutOff = true; icon(); say(T('Пауза')); note(T('браузер сам остановил звук'));
 });
 
 /* ---------- auto surfing ---------- */
@@ -363,15 +363,15 @@ function surfList() {
 function armSurf() { clearTimeout(surfTimer); surfTimer = setTimeout(() => surfing && hop(1, surfList), $('step').value * 1000); }
 function stopSurf() {
   clearTimeout(surfTimer); if (!surfing) return;
-  surfing = false; $('surf').setAttribute('aria-pressed', false); $('surf').textContent = 'Сёрфинг';
-  if (wanted && heard) say('В эфире');
+  surfing = false; $('surf').setAttribute('aria-pressed', false); $('surf').textContent = T('Сёрфинг');
+  if (wanted && heard) say(T('В эфире'));
 }
 $('surf').onclick = () => {
   if (surfing) return stopSurf();
   surfTab = queue().length ? tab : 'all'; surfRoute = [...listOf(surfTab)];
   if (!surfRoute.length) return;
-  fails = 0; surfing = true; $('surf').setAttribute('aria-pressed', true); $('surf').textContent = 'Остаться';
-  if (wanted && heard) { say('Сёрфинг: в эфире'); armSurf(); } else hop(1, surfList);
+  fails = 0; surfing = true; $('surf').setAttribute('aria-pressed', true); $('surf').textContent = T('Остаться');
+  if (wanted && heard) { say(T('Сёрфинг: в эфире')); armSurf(); } else hop(1, surfList);
 };
 $('step').onchange = () => { store.set('step', $('step').value); if (surfing && heard) armSurf(); };
 
@@ -412,7 +412,7 @@ $('sleep').onchange = () => { sleepAt = +$('sleep').value ? Date.now() + $('slee
 setInterval(() => {
   if (!sleepAt) return;
   const left = sleepAt - Date.now();
-  if (left <= 0) { sleepAt = 0; $('sleep').value = '0'; stopSurf(); stop(true); audio.volume = $('vol').value / 100; say('Таймер сна: выключено'); }
+  if (left <= 0) { sleepAt = 0; $('sleep').value = '0'; stopSurf(); stop(true); audio.volume = $('vol').value / 100; say(T('Таймер сна: выключено')); }
   else if (left < 20000) audio.volume = $('vol').value / 100 * left / 20000;
 }, 1000);
 $('sleep').addEventListener('change', () => { audio.volume = $('vol').value / 100; });
@@ -425,15 +425,15 @@ const beep = clip(2, t => t % .5 < .25 && t < 1.5 ? 12000 * Math.sin(2 * Math.PI
 const keeper = new Audio(); keeper.loop = true;
 const LATE = 30 * 60000, RISE = 30000, QUIET = 25000;
 let alarmAt = 0, rang = 0, lastSound = 0;       // rang: when it went off, 0 once answered
-const hhmm = t => new Date(t).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });
+const hhmm = t => new Date(t).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
 function setAlarm(at) {
   alarmAt = at; store.set('alarmAt', at);
-  $('alarmset').textContent = at ? 'Выключить' : 'Включить'; $('alarmset').setAttribute('aria-pressed', !!at);
+  $('alarmset').textContent = at ? T('Выключить') : T('Включить'); $('alarmset').setAttribute('aria-pressed', !!at);
   $('bell').hidden = $('alarmnote').hidden = !at;
   if (!at) { if (!rang) keeper.pause(); return; }
   const min = Math.round((at - Date.now()) / 60000);
   $('bell').textContent = '⏰ ' + hhmm(at);
-  $('alarmnote').textContent = `Зазвонит в ${hhmm(at)}, через ${min >= 60 ? Math.floor(min / 60) + ' ч ' : ''}${min % 60} мин. Не закрывайте Радиосёрфер и не выключайте звук на устройстве.`;
+  $('alarmnote').textContent = T('Зазвонит в {0}, через {1}. Не закрывайте Радиосёрфер и не выключайте звук на устройстве.', hhmm(at), min >= 60 ? T('{0} ч {1} мин', Math.floor(min / 60), min % 60) : T('{0} мин', min));
   keeper.src = hum; keepAwake();
 }
 // After a reload the browser allows sound only once the page has been touched.
@@ -451,7 +451,7 @@ function ring() {
   rang = lastSound = Date.now(); setAlarm(0);
   sleepAt = 0; $('sleep').value = '0';
   $('vol').value = Math.max($('vol').value, 60); store.set('vol', $('vol').value);   // it may have been turned down for the night
-  $('ringtitle').textContent = 'Будильник, ' + hhmm(rang);
+  $('ringtitle').textContent = T('Будильник, ') + hhmm(rang);
   $('ring').returnValue = ''; if (!$('ring').open) $('ring').showModal();
   if (!(wanted && heard)) { audio.volume = $('vol').value / 1000; stopSurf(); source = queue; fails = 0; tune(current || favs[0] || queue()[0], 1); }
 }
@@ -465,7 +465,7 @@ $('ring').addEventListener('close', () => {
 function alarmTick() {
   const now = Date.now();
   if (alarmAt && now >= alarmAt) {
-    if (now - alarmAt < LATE) ring(); else { const t = hhmm(alarmAt); setAlarm(0); say(`Будильник на ${t} пропущен: приложение спало`); }
+    if (now - alarmAt < LATE) ring(); else { const t = hhmm(alarmAt); setAlarm(0); say(T('Будильник на {0} пропущен: приложение спало', t)); }
   }
   if (!rang) return;
   audio.volume = $('vol').value / 100 * Math.min(1, .1 + (now - rang) / RISE);
@@ -486,37 +486,37 @@ addEventListener('keydown', e => {
 });
 function session() {
   if (!('mediaSession' in navigator)) return;
-  navigator.mediaSession.metadata = new MediaMetadata({ title: current.name, artist: describe(current), album: 'Радиосёрфер', artwork: secure ? [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png' }] : [] });
+  navigator.mediaSession.metadata = new MediaMetadata({ title: current.name, artist: describe(current), album: T('Радиосёрфер'), artwork: secure ? [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png' }] : [] });
 }
 const budStep = d => { stopSurf(); fails = 0; hop(d, headphoneList); };
 // Headphones guess by themselves whether a tap means play or pause, and can guess wrong.
 // So a "pause" that arrives while the radio is already paused turns it back on.
 const COMMANDS = {
-  play: ['включить', resume], pause: ['пауза', () => wanted ? pause() : resume()], stop: ['стоп', pause],
-  nexttrack: ['следующая', () => budStep(1)], previoustrack: ['предыдущая', () => budStep(-1)]
+  play: [T('включить'), resume], pause: [T('пауза'), () => wanted ? pause() : resume()], stop: [T('стоп'), pause],
+  nexttrack: [T('следующая'), () => budStep(1)], previoustrack: [T('предыдущая'), () => budStep(-1)]
 };
 // ... unless it follows within 1.5 s: that is the same gesture reported twice, not a second tap.
 const REPEAT = 1500;
 let lastCommand = 0, pausedAt = 0, heardCommands = [];
 const journal = [];
 function note(what) {
-  const d = new Date(), t = d.toLocaleTimeString('ru') + '.' + String(d.getMilliseconds()).padStart(3, '0');
-  journal.push(`${t} ${what} | радио: ${wanted ? 'играет' : 'пауза'}`);
+  const d = new Date(), t = d.toLocaleTimeString(LOCALE) + '.' + String(d.getMilliseconds()).padStart(3, '0');
+  journal.push(T('{0} {1} | радио: {2}', t, what, wanted ? T('играет') : T('пауза')));
   if (journal.length > 60) journal.shift();
-  $('log').value = `Версия ${VERSION}\n` + journal.join('\n');
+  $('log').value = T('Версия {0}', VERSION) + '\n' + journal.join('\n');
 }
 $('copylog').onclick = async () => {
   try { await navigator.clipboard.writeText($('log').value); } catch { $('log').select(); document.execCommand('copy'); }
-  $('copylog').textContent = 'Скопировано'; setTimeout(() => { $('copylog').textContent = 'Скопировать журнал'; }, 2000);
+  $('copylog').textContent = T('Скопировано'); setTimeout(() => { $('copylog').textContent = T('Скопировать журнал'); }, 2000);
 };
-navigator.mediaDevices?.addEventListener?.('devicechange', () => note('Windows: изменились звуковые устройства'));
+navigator.mediaDevices?.addEventListener?.('devicechange', () => note(T('Windows: изменились звуковые устройства')));
 if ('mediaSession' in navigator) for (const [a, [label, run]] of Object.entries(COMMANDS)) try {
   navigator.mediaSession.setActionHandler(a, () => {
     const now = Date.now(), twice = now - lastCommand < 350 || (a === 'pause' && !wanted && now - pausedAt < REPEAT); lastCommand = now;
-    heardCommands = [`${label}${twice ? ' (повтор)' : ''} ${new Date().toLocaleTimeString('ru')}`, ...heardCommands].slice(0, 6);
-    $('buddy').textContent = 'Команды с наушников: ' + heardCommands.join(' · ');
-    note('наушники: ' + label + (twice ? ' (повтор, пропущено)' : ''));
-    if (!twice) { const was = wanted; run(); if (was && !wanted) pausedAt = now; note('  после команды'); }
+    heardCommands = [label + (twice ? T(' (повтор)') : '') + ' ' + new Date().toLocaleTimeString(LOCALE), ...heardCommands].slice(0, 6);
+    $('buddy').textContent = T('Команды с наушников: ') + heardCommands.join(' · ');
+    note(T('наушники: ') + label + (twice ? T(' (повтор, пропущено)') : ''));
+    if (!twice) { const was = wanted; run(); if (was && !wanted) pausedAt = now; note(T('  после команды')); }
   });
 } catch {}
 
@@ -544,15 +544,15 @@ function drawQuick() {
 function fillCountries(others = []) {
   const keep = $('country').value, group = (label, codes) => {
     const g = document.createElement('optgroup'); g.label = label;
-    g.append(...codes.map(c => [c, countryName(c)]).sort((a, b) => a[1].localeCompare(b[1], 'ru')).map(([v, t]) => option(t, v))); return g;
+    g.append(...codes.map(c => [c, countryName(c)]).sort((a, b) => a[1].localeCompare(b[1], LOCALE)).map(([v, t]) => option(t, v))); return g;
   };
-  $('country').replaceChildren(option('Вся Европа', 'EU'), new Option('Весь мир', ''), group('Европа', EUROPE), group('Другие страны', others));
+  $('country').replaceChildren(option(T('Вся Европа'), 'EU'), new Option(T('Весь мир'), ''), group(T('Европа'), EUROPE), group(T('Другие страны'), others));
   $('country').value = keep;
 }
 $('more').onclick = () => load(true);
 let allGenres = false;
 function drawGenres() {
-  const more = document.createElement('button'); more.type = 'button'; more.className = 'phone more'; more.textContent = allGenres ? 'Свернуть' : 'Ещё жанры';
+  const more = document.createElement('button'); more.type = 'button'; more.className = 'phone more'; more.textContent = allGenres ? T('Свернуть') : T('Ещё жанры');
   more.setAttribute('aria-expanded', allGenres); more.onclick = () => { allGenres = !allGenres; drawGenres(); $('genres').querySelector('.more').focus(); };
   $('genres').replaceChildren(...GENRES.map(([v, t]) => {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', v === genre);
@@ -568,14 +568,14 @@ $('export').onclick = () => {
 $('import').onchange = async e => {
   try {
     const got = JSON.parse(await e.target.files[0].text()).filter(s => s && typeof s.id === 'string' && typeof s.name === 'string' && isWeb(s.url));
-    saveFavs([...favs, ...got.filter(s => !isFav(s))]); render(); say('Избранное загружено');
-  } catch { say('Этот файл не подходит'); }
+    saveFavs([...favs, ...got.filter(s => !isFav(s))]); render(); say(T('Избранное загружено'));
+  } catch { say(T('Этот файл не подходит')); }
   e.target.value = '';
 };
 $('own').onsubmit = e => {
   e.preventDefault(); const url = $('ownurl').value.trim();
-  if (!isWeb(url)) return say('Нужен адрес, который начинается с http');
-  if (secure && !/^https:/i.test(url)) return say('Нужен адрес https: браузер не пропустит http');
+  if (!isWeb(url)) return say(T('Нужен адрес, который начинается с http'));
+  if (secure && !/^https:/i.test(url)) return say(T('Нужен адрес https: браузер не пропустит http'));
   toggleFav({ id: 'own-' + Date.now(), name: $('ownname').value.trim(), url, hls: false, cc: '', tags: '', codec: '', bitrate: 0 }); e.target.reset();
 };
 
@@ -595,7 +595,7 @@ addEventListener('resize', () => mark(false));
   drawGenres();
   $('alarm').value = store.get('alarm', '07:30'); if (store.get('alarmAt', 0)) setAlarm(store.get('alarmAt', 0));
   const last = store.get('last', null);
-  if (last) { current = last; $('name').textContent = last.name; $('meta').replaceChildren(...about(last)); $('where').hidden = !last.at && !last.cc; session(); say('Нажмите «Слушать», чтобы продолжить'); }
+  if (last) { current = last; $('name').textContent = last.name; $('meta').replaceChildren(...about(last)); $('where').hidden = !last.at && !last.cc; session(); say(T('Нажмите «Слушать», чтобы продолжить')); }
   if (favs.length && store.get('tab') === 'fav') document.querySelector('[data-tab=fav]').click(); else render();
   load();
   api('countrycodes').then(list => {
@@ -605,7 +605,7 @@ addEventListener('resize', () => mark(false));
   fetch('https://pavlovics12-source.github.io/radio-serfer/version.json', { cache: 'no-store' }).then(r => r.json()).then(({ version }) => {
     if (!(version > VERSION)) return;
     $('newer').hidden = false;
-    $('newer').textContent = `Вышла версия ${Number(version)}. ` + (secure ? 'Обновите страницу.' : `Скачайте в чате проекта файл radio-serfer-v${Number(version)}.html.`);
+    $('newer').textContent = T('Вышла версия {0}. ', Number(version)) + (secure ? T('Обновите страницу.') : T('Скачайте в чате проекта файл radio-serfer-v{0}.html.', Number(version)));
   }).catch(() => {});
   if (secure && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }

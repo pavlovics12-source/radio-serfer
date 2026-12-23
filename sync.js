@@ -57,8 +57,8 @@ const sync = (() => {
         if (w.status === 409 || w.status === 422) { if (n < 4) continue; throw new Error('net'); }   // the other device wrote first
         throw new Error([401, 403, 404].includes(w.status) ? 'key' : 'net');
       }
-      state = 'Синхронизировано в ' + new Date().toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });
-    } catch (e) { state = e.message === 'key' ? 'Ключ не подходит или закончился. Создайте новый.' : 'Нет связи с GitHub. Избранное сохранено здесь, повторю позже.'; }
+      state = T('Синхронизировано в ') + new Date().toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
+    } catch (e) { state = e.message === 'key' ? T('Ключ не подходит или закончился. Создайте новый.') : T('Нет связи с GitHub. Избранное сохранено здесь, повторю позже.'); }
     busy = false; show();
     if (again) { again = false; return run(); }
   }
@@ -66,23 +66,23 @@ const sync = (() => {
 
   function show() {
     $('syncoff').hidden = !!key; $('syncon').hidden = !key; $('syncstate').textContent = state; if (!key) $('qr').replaceChildren();
-    $('synctitle').textContent = key ? 'Общее избранное: включено' : 'Одно избранное на телефоне и компьютере';
+    $('synctitle').textContent = key ? T('Общее избранное: включено') : T('Одно избранное на телефоне и компьютере');
   }
-  function connect(k) { key = k; store.set('synckey', key); state = 'Подключаюсь…'; show(); return run(); }
+  function connect(k) { key = k; store.set('synckey', key); state = T('Подключаюсь…'); show(); return run(); }
   $('syncform').onsubmit = e => {
     e.preventDefault(); const k = $('synckey').value.trim();
-    if (!/^(github_pat_|ghp_)\w{20,}$/.test(k)) { $('syncerr').textContent = 'Это не похоже на ключ: он начинается с github_pat_.'; return; }
+    if (!/^(github_pat_|ghp_)\w{20,}$/.test(k)) { $('syncerr').textContent = T('Это не похоже на ключ: он начинается с github_pat_.'); return; }
     $('syncerr').textContent = ''; $('synckey').value = ''; connect(k);
   };
-  $('syncnow').onclick = () => { state = 'Обновляю…'; show(); run(); };
+  $('syncnow').onclick = () => { state = T('Обновляю…'); show(); run(); };
   $('syncstop').onclick = () => { key = ''; store.set('synckey', ''); state = ''; show(); };
   $('syncphone').onclick = () => {
     if ($('qr').firstChild) return $('qr').replaceChildren();
     const q = qrcode(0, 'M'); q.addData(SITE + '#sync=' + key); q.make();
     const n = q.getModuleCount(), NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
     let d = ''; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x + 4} ${y + 4}h1v1h-1z`;
-    svg.setAttribute('viewBox', `0 0 ${n + 8} ${n + 8}`); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'QR-код для телефона'); svg.setAttribute('shape-rendering', 'crispEdges'); p.setAttribute('d', d); svg.append(p);
-    const t = document.createElement('p'); t.textContent = 'Наведите камеру телефона и откройте ссылку. В коде ваш ключ: не показывайте его другим.';
+    svg.setAttribute('viewBox', `0 0 ${n + 8} ${n + 8}`); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', T('QR-код для телефона')); svg.setAttribute('shape-rendering', 'crispEdges'); p.setAttribute('d', d); svg.append(p);
+    const t = document.createElement('p'); t.textContent = T('Наведите камеру телефона и откройте ссылку. В коде ваш ключ: не показывайте его другим.');
     $('qr').replaceChildren(svg, t);
   };
   function begin() {

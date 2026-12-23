@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-version="14">
+<html lang="ru" data-version="15">
 <head>
 <meta charset="utf-8">
 <title>Радиосёрфер</title>
@@ -20,6 +20,7 @@ button,summary,.btn{cursor:pointer}
 main :focus-visible{outline-color:light-dark(#1636c9,#ffd60a)}
 #bar{background:var(--blue);color:#fff;padding-top:max(16px,env(safe-area-inset-top));user-select:none}
 .phone{display:none!important}
+#ui{flex:none;min-width:44px;height:36px;border:2px solid #ffffff80;border-radius:18px;background:none;font-size:14px;font-weight:600}
 #tuner{user-select:none;-webkit-user-select:none;background:var(--blue);color:#fff;padding:0 0 20px;color-scheme:dark}
 .top,.now,.controls,.extras,main,footer{max-width:1080px;margin-inline:auto;padding-inline:max(16px,env(safe-area-inset-left))}
 .top{display:flex;justify-content:space-between;gap:16px;align-items:baseline}
@@ -113,7 +114,7 @@ li .st{grid-template-columns:minmax(0,1fr)}
 #globe{height:calc(46vh/var(--z,1))}
 #tuner{position:fixed;inset:auto 0 0;z-index:5;padding:10px 0 calc(12px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0;box-shadow:0 -6px 24px #0003}
 .now{padding-block:0 8px;padding-right:68px;text-align:left}
-h1{white-space:nowrap;font-size:15px}#ver{font-size:13px;margin-left:4px}#status{font-size:13px;line-height:1.25}
+.top{align-items:center;gap:10px}h1{white-space:nowrap;font-size:15px}.sub{display:block;margin-top:4px;line-height:1}#ver{font-size:13px;margin-left:0}#status{margin-left:auto}#status{font-size:13px;line-height:1.25}
 h2{font-size:18px;-webkit-line-clamp:1}
 #meta{margin-top:2px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #expand{position:absolute;right:10px;top:8px;width:48px;height:44px;border:0;background:none;color:#fff;padding:0;z-index:1}#expand svg{width:26px;height:26px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:2.5}
@@ -128,7 +129,7 @@ h2{font-size:18px;-webkit-line-clamp:1}
 </head>
 <body>
 <div id="bar">
-  <div class="top"><h1>Радиосёрфер <span id="ver"></span> <span id="bell" hidden></span></h1><p id="status" role="status">Загружаю станции…</p></div>
+  <div class="top"><h1>Радиосёрфер <span class="sub"><span id="ver"></span> <span id="bell" hidden></span></span></h1><p id="status" role="status">Загружаю станции…</p><button id="ui" type="button"></button></div>
   <p id="newer" hidden></p>
 </div>
 <header id="tuner">
@@ -225,6 +226,90 @@ h2{font-size:18px;-webkit-line-clamp:1}
 </form></dialog>
 <audio id="audio" preload="none"></audio>
 <script>
+'use strict';
+// Two languages. The Russian text is the key; T() gives its English version, {0} and {1} are filled from the arguments.
+const LANG = (() => {
+  const asked = new URLSearchParams(location.search).get('lang');
+  try {
+    if (asked === 'en' || asked === 'ru') { localStorage.setItem('radio.ui', JSON.stringify(asked)); return asked; }
+    const kept = JSON.parse(localStorage.getItem('radio.ui')); if (kept === 'en' || kept === 'ru') return kept;
+    if (Object.keys(localStorage).some(k => k.startsWith('radio.'))) return 'ru';   // used it before there was a choice
+  } catch {}
+  return (navigator.languages || [navigator.language || 'ru']).some(l => /^ru/i.test(l)) ? 'ru' : 'en';
+})();
+const LOCALE = LANG === 'en' ? 'en-GB' : 'ru';
+const EN = {
+  'Радиосёрфер': 'Radio Surfer', ' – Радиосёрфер': ' – Radio Surfer', 'версия ': 'version ', 'Загружаю станции…': 'Loading stations…',
+  'Радиостанции всего мира: крутите шкалу, ищите по стране и жанру, сохраняйте любимые.': 'Radio from all over the world: turn the dial, search by country and genre, keep your favourites.',
+  'Шкала, громкость и таймер': 'Dial, volume and timer', 'Крутите шкалу': 'Turn the dial', 'или выберите станцию из списка': 'or pick a station from the list',
+  'Показать на карте': 'Show on map', 'Шкала станций': 'Station dial', 'В избранное': 'Add to favourites', 'Предыдущая станция': 'Previous station',
+  'Слушать': 'Listen', 'Остановить': 'Stop', 'Следующая станция': 'Next station', 'Сёрфинг': 'Surf', 'Остаться': 'Stay here',
+  'Кнопки наушников листают': 'Headphone buttons browse', 'список, откуда включена станция': 'the list the station came from', 'только избранное': 'favourites only',
+  'Громкость': 'Volume', 'Таймер сна': 'Sleep timer', 'выключен': 'off', '15 минут': '15 minutes', '30 минут': '30 minutes', '1 час': '1 hour', '1,5 часа': '1.5 hours',
+  'Сёрфинг: по': 'Surfing: every', '10 секунд': '10 seconds', '20 секунд': '20 seconds', '40 секунд': '40 seconds',
+  'Будильник': 'Alarm', 'Включить': 'Turn on', 'Выключить': 'Turn off', 'Слушать радио': 'Listen to the radio', 'Ещё 10 минут': '10 more minutes', 'Будильник, ': 'Alarm, ',
+  'Зазвонит в {0}, через {1}. Не закрывайте Радиосёрфер и не выключайте звук на устройстве.': 'Rings at {0}, in {1}. Keep Radio Surfer open and the sound on your device turned on.',
+  '{0} ч {1} мин': '{0} h {1} min', '{0} мин': '{0} min', 'Будильник на {0} пропущен: приложение спало': 'The {0} alarm was missed: the app was asleep',
+  'Команд с наушников пока не было': 'No headphone commands yet', 'Журнал наушников': 'Headphone log', 'Команд пока не было': 'No commands yet',
+  'Скопировать журнал': 'Copy log', 'Скопировано': 'Copied', 'Команды с наушников: ': 'Headphone commands: ', 'наушники: ': 'headphones: ',
+  ' (повтор)': ' (repeat)', ' (повтор, пропущено)': ' (repeat, skipped)', '  после команды': '  after the command',
+  'включить': 'play', 'пауза': 'pause', 'стоп': 'stop', 'следующая': 'next', 'предыдущая': 'previous', 'играет': 'playing', '{0} {1} | радио: {2}': '{0} {1} | radio: {2}', 'Версия {0}': 'Version {0}',
+  'станция закрыла связь на паузе': 'the station closed the connection during a pause', 'браузер сам остановил звук': 'the browser stopped the sound by itself', 'Windows: изменились звуковые устройства': 'Windows: sound devices changed',
+  'Разделы': 'Sections', 'Станции': 'Stations', 'Карта': 'Map', 'Избранное': 'Favourites', 'Избранное: ': 'Favourite: ', 'Недавние': 'Recent',
+  'Название станции': 'Station name', 'Страна': 'Country', 'Язык': 'Language', 'Порядок': 'Order', 'Жанр': 'Genre', 'Быстрый выбор страны': 'Quick country choice',
+  'Сначала популярные': 'Most popular first', 'Набирают слушателей': 'Trending', 'По голосам': 'By votes', 'Вперемешку': 'Shuffled',
+  'Откройте страницу ключа на GitHub': 'Open the key page on GitHub', '. Название и срок уже заполнены.': '. The name and expiry are already filled in.',
+  'В разделе Repository access выберите Only select repositories и отметьте radio-serfer-data.': 'Under Repository access choose Only select repositories and tick radio-serfer-data.',
+  'Нажмите внизу Generate token и скопируйте ключ.': 'Press Generate token at the bottom and copy the key.', 'Вставьте ключ сюда:': 'Paste the key here:',
+  'Ключ GitHub': 'GitHub key', 'Подключить': 'Connect', 'Подключить телефон': 'Connect a phone', 'Обновить сейчас': 'Update now', 'Отключить здесь': 'Disconnect here',
+  'Синхронизировано в ': 'Synced at ', 'Ключ не подходит или закончился. Создайте новый.': 'The key is wrong or has expired. Create a new one.',
+  'Нет связи с GitHub. Избранное сохранено здесь, повторю позже.': 'GitHub cannot be reached. Your favourites are saved here; will try again later.',
+  'Общее избранное: включено': 'Shared favourites: on', 'Одно избранное на телефоне и компьютере': 'Same favourites on phone and computer', 'Подключаюсь…': 'Connecting…', 'Обновляю…': 'Updating…',
+  'Это не похоже на ключ: он начинается с github_pat_.': 'This does not look like a key: it starts with github_pat_.', 'QR-код для телефона': 'QR code for the phone',
+  'Наведите камеру телефона и откройте ссылку. В коде ваш ключ: не показывайте его другим.': 'Point the phone camera at it and open the link. The code holds your key: do not show it to others.',
+  'Группы избранного': 'Favourite groups', 'Изменить группу': 'Edit group', 'Название группы': 'Group name', 'Переименовать': 'Rename', 'Расформировать': 'Ungroup',
+  'Сохранить в файл': 'Save to file', 'Загрузить из файла': 'Load from file', 'Добавить свою станцию': 'Add your own station', 'Название': 'Name', 'https://адрес-потока': 'https://stream-address', 'Адрес потока': 'Stream address', 'Добавить': 'Add',
+  'Новая группа': 'New group', 'Например, утренний джаз': 'For example, morning jazz', 'Отмена': 'Cancel', 'Сохранить': 'Save', 'Группы': 'Groups', 'Группы станции ': 'Groups of ', 'Все': 'All', 'Без группы': 'No group',
+  'Карта станций': 'Station map', 'Глобус со станциями. Стрелки поворачивают, плюс и минус меняют масштаб. Список по стране доступен в фильтре.': 'A globe with stations. Arrows turn it, plus and minus zoom. The country filter gives the same stations as a list.',
+  'Приблизить': 'Zoom in', 'Отдалить': 'Zoom out', 'Показать ещё': 'Show more', 'Каталог станций:': 'Station catalogue:', ', открытая база, которую ведёт сообщество.': ', an open database run by its community.',
+  'Все жанры': 'All genres', 'Ретро': 'Retro', 'Поп': 'Pop', 'Рок': 'Rock', 'Джаз': 'Jazz', 'Классика': 'Classical', 'Электроника': 'Electronic', 'Эмбиент': 'Ambient', 'Лаундж': 'Lounge', 'Новости': 'News', 'Разговорное': 'Talk',
+  '80-е': '80s', '90-е': '90s', 'Хип-хоп': 'Hip-hop', 'Соул': 'Soul', 'Блюз': 'Blues', 'Метал': 'Metal', 'Фолк': 'Folk', 'Регги': 'Reggae', 'Шансон': 'Chanson', 'Ещё жанры': 'More genres', 'Свернуть': 'Show fewer',
+  'Все языки': 'All languages', 'Русский': 'Russian', 'Английский': 'English', 'Немецкий': 'German', 'Французский': 'French', 'Испанский': 'Spanish', 'Итальянский': 'Italian', 'Португальский': 'Portuguese', 'Украинский': 'Ukrainian',
+  'Польский': 'Polish', 'Латышский': 'Latvian', 'Литовский': 'Lithuanian', 'Эстонский': 'Estonian', 'Иврит': 'Hebrew', 'Турецкий': 'Turkish', 'Японский': 'Japanese',
+  'Вся Европа': 'All of Europe', 'Европа': 'Europe', 'Другие страны': 'Other countries', 'Весь мир': 'Whole world', 'Россия': 'Russia', 'Латвия': 'Latvia', 'Германия': 'Germany', 'Великобритания': 'United Kingdom', 'Австрия': 'Austria', 'Швейцария': 'Switzerland',
+  'Без названия': 'Untitled', ' кбит/с': ' kbps', 'Каталог не отвечает': 'The catalogue is not responding', 'Каталог не отвечает.': 'The catalogue is not responding.', 'Готово к прослушиванию': 'Ready to play', 'Ничего не найдено': 'Nothing found',
+  'Здесь появятся станции, которые вы отметите сердечком.': 'Stations you mark with a heart will appear here.', 'Здесь появятся станции, которые вы слушали.': 'Stations you have listened to will appear here.',
+  'Нажмите на точку, чтобы услышать станции этого места, или на страну, чтобы увидеть её список.': 'Tap a dot to hear the stations of that place, or a country to see its list.',
+  'Не удалось получить список станций. Проверьте интернет и обновите страницу.': 'Could not load the station list. Check your connection and reload the page.', 'По этим условиям станций нет. Уберите один из фильтров.': 'No stations match. Remove one of the filters.',
+  'Настраиваюсь…': 'Tuning in…', 'Нажмите «Слушать»': 'Press Listen', 'Нажмите «Слушать», чтобы продолжить': 'Press Listen to continue', 'Станция молчит, ищу дальше…': 'Station is silent, searching on…',
+  'Связь прервалась, подключаюсь снова…': 'Connection lost, reconnecting…', 'Эта станция играет только в файле для компьютера': 'This station plays only in the desktop file', 'Станция не отвечает': 'The station is not responding',
+  'Пауза': 'Paused', 'В эфире': 'On air', 'Сёрфинг: в эфире': 'Surfing: on air', 'Буферизация…': 'Buffering…', 'Таймер сна: выключено': 'Sleep timer: turned off',
+  'Избранное загружено': 'Favourites loaded', 'Этот файл не подходит': 'This file cannot be used', 'Нужен адрес, который начинается с http': 'The address must start with http', 'Нужен адрес https: браузер не пропустит http': 'An https address is needed: the browser blocks http',
+  'Вышла версия {0}. ': 'Version {0} is out. ', 'Обновите страницу.': 'Reload the page.', 'Скачайте в чате проекта файл radio-serfer-v{0}.html.': 'Download the file radio-serfer-v{0}.html from the site.',
+  'место отмечено на карте': 'marked on the map', 'точного места в каталоге нет, показана страна': 'the catalogue has no exact place, showing the country', 'На карте {0} самых популярных станций с известным местом.': 'The map shows the {0} most popular stations with a known place.',
+  'Загружаю точки…': 'Loading dots…', 'По этим условиям нет станций с известным местом.': 'No matching stations have a known place.', 'Не удалось загрузить точки. Откройте карту ещё раз.': 'Could not load the dots. Open the map again.',
+  '{0}: загружаю станции…': '{0}: loading stations…', '{0}: станции страны в списке под картой.': '{0}: its stations are listed below the map.', '{0}: по этим условиям станций нет.': '{0}: no matching stations.'
+};
+const T = (ru, ...a) => (LANG === 'en' ? EN[ru] ?? ru : ru).replace(/\{(\d)\}/g, (_, i) => a[i]);
+
+document.documentElement.lang = LANG;
+if (LANG === 'en') {
+  const put = s => { const k = s.trim(); return k in EN ? s.replace(k, () => EN[k]) : s; };
+  const walk = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) if (!/^(SCRIPT|STYLE)$/.test(walk.currentNode.parentNode.nodeName)) walk.currentNode.data = put(walk.currentNode.data);
+  for (const a of ['aria-label', 'placeholder', 'content']) for (const e of document.querySelectorAll(`[${a}]`)) e.setAttribute(a, put(e.getAttribute(a)));
+  document.querySelector('link[rel=manifest]')?.setAttribute('href', 'manifest-en.webmanifest');
+}
+{
+  const b = document.getElementById('ui'), to = LANG === 'en' ? 'ru' : 'en';
+  b.textContent = to.toUpperCase(); b.lang = to; b.setAttribute('aria-label', to === 'en' ? 'Switch to English' : 'Переключить на русский');
+  b.onclick = () => {
+    try { localStorage.setItem('radio.ui', JSON.stringify(to)); } catch {}
+    const u = new URL(location.href); u.searchParams.delete('lang'); if (u.href === location.href) location.reload(); else location.replace(u);
+  };
+}
+</script>
+<script>
 /* d3-array: Copyright 2010-2023 Mike Bostock Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies. THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE. */
 // https://d3js.org/d3-array/ v3.2.4 Copyright 2010-2023 Mike Bostock
 !function(t,n){"object"==typeof exports&&"undefined"!=typeof module?n(exports):"function"==typeof define&&define.amd?define(["exports"],n):n((t="undefined"!=typeof globalThis?globalThis:t||self).d3=t.d3||{})}(this,(function(t){"use strict";function n(t,n){return null==t||null==n?NaN:t<n?-1:t>n?1:t>=n?0:NaN}function r(t,n){return null==t||null==n?NaN:n<t?-1:n>t?1:n>=t?0:NaN}function e(t){let e,f,i;function u(t,n,r=0,o=t.length){if(r<o){if(0!==e(n,n))return o;do{const e=r+o>>>1;f(t[e],n)<0?r=e+1:o=e}while(r<o)}return r}return 2!==t.length?(e=n,f=(r,e)=>n(t(r),e),i=(n,r)=>t(n)-r):(e=t===n||t===r?t:o,f=t,i=t),{left:u,center:function(t,n,r=0,e=t.length){const o=u(t,n,r,e-1);return o>r&&i(t[o-1],n)>-i(t[o],n)?o-1:o},right:function(t,n,r=0,o=t.length){if(r<o){if(0!==e(n,n))return o;do{const e=r+o>>>1;f(t[e],n)<=0?r=e+1:o=e}while(r<o)}return r}}}function o(){return 0}function f(t){return null===t?NaN:+t}const i=e(n),u=i.right,l=i.left,c=e(f).center;var s=u;const a=d(m),h=d((function(t){const n=m(t);return(t,r,e,o,f)=>{n(t,r,(e<<=2)+0,(o<<=2)+0,f<<=2),n(t,r,e+1,o+1,f),n(t,r,e+2,o+2,f),n(t,r,e+3,o+3,f)}}));function d(t){return function(n,r,e=r){if(!((r=+r)>=0))throw new RangeError("invalid rx");if(!((e=+e)>=0))throw new RangeError("invalid ry");let{data:o,width:f,height:i}=n;if(!((f=Math.floor(f))>=0))throw new RangeError("invalid width");if(!((i=Math.floor(void 0!==i?i:o.length/f))>=0))throw new RangeError("invalid height");if(!f||!i||!r&&!e)return n;const u=r&&t(r),l=e&&t(e),c=o.slice();return u&&l?(p(u,c,o,f,i),p(u,o,c,f,i),p(u,c,o,f,i),y(l,o,c,f,i),y(l,c,o,f,i),y(l,o,c,f,i)):u?(p(u,o,c,f,i),p(u,c,o,f,i),p(u,o,c,f,i)):l&&(y(l,o,c,f,i),y(l,c,o,f,i),y(l,o,c,f,i)),n}}function p(t,n,r,e,o){for(let f=0,i=e*o;f<i;)t(n,r,f,f+=e,1)}function y(t,n,r,e,o){for(let f=0,i=e*o;f<e;++f)t(n,r,f,f+i,e)}function m(t){const n=Math.floor(t);if(n===t)return function(t){const n=2*t+1;return(r,e,o,f,i)=>{if(!((f-=i)>=o))return;let u=t*e[o];const l=i*t;for(let t=o,n=o+l;t<n;t+=i)u+=e[Math.min(f,t)];for(let t=o,c=f;t<=c;t+=i)u+=e[Math.min(f,t+l)],r[t]=u/n,u-=e[Math.max(o,t-l)]}}(t);const r=t-n,e=2*t+1;return(t,o,f,i,u)=>{if(!((i-=u)>=f))return;let l=n*o[f];const c=u*n,s=c+u;for(let t=f,n=f+c;t<n;t+=u)l+=o[Math.min(i,t)];for(let n=f,a=i;n<=a;n+=u)l+=o[Math.min(i,n+c)],t[n]=(l+r*(o[Math.max(f,n-s)]+o[Math.min(i,n+s)]))/e,l-=o[Math.max(f,n-c)]}}function g(t,n){let r=0;if(void 0===n)for(let n of t)null!=n&&(n=+n)>=n&&++r;else{let e=-1;for(let o of t)null!=(o=n(o,++e,t))&&(o=+o)>=o&&++r}return r}function v(t){return 0|t.length}function M(t){return!(t>0)}function w(t){return"object"!=typeof t||"length"in t?t:Array.from(t)}function b(t,n){let r,e=0,o=0,f=0;if(void 0===n)for(let n of t)null!=n&&(n=+n)>=n&&(r=n-o,o+=r/++e,f+=r*(n-o));else{let i=-1;for(let u of t)null!=(u=n(u,++i,t))&&(u=+u)>=u&&(r=u-o,o+=r/++e,f+=r*(u-o))}if(e>1)return f/(e-1)}function A(t,n){const r=b(t,n);return r?Math.sqrt(r):r}function x(t,n){let r,e;if(void 0===n)for(const n of t)null!=n&&(void 0===r?n>=n&&(r=e=n):(r>n&&(r=n),e<n&&(e=n)));else{let o=-1;for(let f of t)null!=(f=n(f,++o,t))&&(void 0===r?f>=f&&(r=e=f):(r>f&&(r=f),e<f&&(e=f)))}return[r,e]}class N{constructor(){this._partials=new Float64Array(32),this._n=0}add(t){const n=this._partials;let r=0;for(let e=0;e<this._n&&e<32;e++){const o=n[e],f=t+o,i=Math.abs(t)<Math.abs(o)?t-(f-o):o-(f-t);i&&(n[r++]=i),t=f}return n[r]=t,this._n=r+1,this}valueOf(){const t=this._partials;let n,r,e,o=this._n,f=0;if(o>0){for(f=t[--o];o>0&&(n=f,r=t[--o],f=n+r,e=r-(f-n),!e););o>0&&(e<0&&t[o-1]<0||e>0&&t[o-1]>0)&&(r=2*e,n=f+r,r==n-f&&(f=n))}return f}}class InternMap extends Map{constructor(t,n=k){if(super(),Object.defineProperties(this,{_intern:{value:new Map},_key:{value:n}}),null!=t)for(const[n,r]of t)this.set(n,r)}get(t){return super.get(E(this,t))}has(t){return super.has(E(this,t))}set(t,n){return super.set(_(this,t),n)}delete(t){return super.delete(S(this,t))}}class InternSet extends Set{constructor(t,n=k){if(super(),Object.defineProperties(this,{_intern:{value:new Map},_key:{value:n}}),null!=t)for(const n of t)this.add(n)}has(t){return super.has(E(this,t))}add(t){return super.add(_(this,t))}delete(t){return super.delete(S(this,t))}}function E({_intern:t,_key:n},r){const e=n(r);return t.has(e)?t.get(e):r}function _({_intern:t,_key:n},r){const e=n(r);return t.has(e)?t.get(e):(t.set(e,r),r)}function S({_intern:t,_key:n},r){const e=n(r);return t.has(e)&&(r=t.get(e),t.delete(e)),r}function k(t){return null!==t&&"object"==typeof t?t.valueOf():t}function T(t){return t}function F(t,...n){return U(t,T,T,n)}function I(t,...n){return U(t,Array.from,T,n)}function j(t,n){for(let r=1,e=n.length;r<e;++r)t=t.flatMap((t=>t.pop().map((([n,r])=>[...t,n,r]))));return t}function q(t,n,...r){return U(t,T,n,r)}function R(t,n,...r){return U(t,Array.from,n,r)}function O(t){if(1!==t.length)throw new Error("duplicate key");return t[0]}function U(t,n,r,e){return function t(o,f){if(f>=e.length)return r(o);const i=new InternMap,u=e[f++];let l=-1;for(const t of o){const n=u(t,++l,o),r=i.get(n);r?r.push(t):i.set(n,[t])}for(const[n,r]of i)i.set(n,t(r,f));return n(i)}(t,0)}function L(t,n){return Array.from(n,(n=>t[n]))}function P(t,...n){if("function"!=typeof t[Symbol.iterator])throw new TypeError("values is not iterable");t=Array.from(t);let[r]=n;if(r&&2!==r.length||n.length>1){const e=Uint32Array.from(t,((t,n)=>n));return n.length>1?(n=n.map((n=>t.map(n))),e.sort(((t,r)=>{for(const e of n){const n=C(e[t],e[r]);if(n)return n}}))):(r=t.map(r),e.sort(((t,n)=>C(r[t],r[n])))),L(t,e)}return t.sort(z(r))}function z(t=n){if(t===n)return C;if("function"!=typeof t)throw new TypeError("compare is not a function");return(n,r)=>{const e=t(n,r);return e||0===e?e:(0===t(r,r))-(0===t(n,n))}}function C(t,n){return(null==t||!(t>=t))-(null==n||!(n>=n))||(t<n?-1:t>n?1:0)}var D=Array.prototype.slice;function G(t){return()=>t}const B=Math.sqrt(50),H=Math.sqrt(10),J=Math.sqrt(2);function K(t,n,r){const e=(n-t)/Math.max(0,r),o=Math.floor(Math.log10(e)),f=e/Math.pow(10,o),i=f>=B?10:f>=H?5:f>=J?2:1;let u,l,c;return o<0?(c=Math.pow(10,-o)/i,u=Math.round(t*c),l=Math.round(n*c),u/c<t&&++u,l/c>n&&--l,c=-c):(c=Math.pow(10,o)*i,u=Math.round(t/c),l=Math.round(n/c),u*c<t&&++u,l*c>n&&--l),l<u&&.5<=r&&r<2?K(t,n,2*r):[u,l,c]}function Q(t,n,r){if(!((r=+r)>0))return[];if((t=+t)===(n=+n))return[t];const e=n<t,[o,f,i]=e?K(n,t,r):K(t,n,r);if(!(f>=o))return[];const u=f-o+1,l=new Array(u);if(e)if(i<0)for(let t=0;t<u;++t)l[t]=(f-t)/-i;else for(let t=0;t<u;++t)l[t]=(f-t)*i;else if(i<0)for(let t=0;t<u;++t)l[t]=(o+t)/-i;else for(let t=0;t<u;++t)l[t]=(o+t)*i;return l}function V(t,n,r){return K(t=+t,n=+n,r=+r)[2]}function W(t,n,r){let e;for(;;){const o=V(t,n,r);if(o===e||0===o||!isFinite(o))return[t,n];o>0?(t=Math.floor(t/o)*o,n=Math.ceil(n/o)*o):o<0&&(t=Math.ceil(t*o)/o,n=Math.floor(n*o)/o),e=o}}function X(t){return Math.max(1,Math.ceil(Math.log(g(t))/Math.LN2)+1)}function Y(){var t=T,n=x,r=X;function e(e){Array.isArray(e)||(e=Array.from(e));var o,f,i,u=e.length,l=new Array(u);for(o=0;o<u;++o)l[o]=t(e[o],o,e);var c=n(l),a=c[0],h=c[1],d=r(l,a,h);if(!Array.isArray(d)){const t=h,r=+d;if(n===x&&([a,h]=W(a,h,r)),(d=Q(a,h,r))[0]<=a&&(i=V(a,h,r)),d[d.length-1]>=h)if(t>=h&&n===x){const t=V(a,h,r);isFinite(t)&&(t>0?h=(Math.floor(h/t)+1)*t:t<0&&(h=(Math.ceil(h*-t)+1)/-t))}else d.pop()}for(var p=d.length,y=0,m=p;d[y]<=a;)++y;for(;d[m-1]>h;)--m;(y||m<p)&&(d=d.slice(y,m),p=m-y);var g,v=new Array(p+1);for(o=0;o<=p;++o)(g=v[o]=[]).x0=o>0?d[o-1]:a,g.x1=o<p?d[o]:h;if(isFinite(i)){if(i>0)for(o=0;o<u;++o)null!=(f=l[o])&&a<=f&&f<=h&&v[Math.min(p,Math.floor((f-a)/i))].push(e[o]);else if(i<0)for(o=0;o<u;++o)if(null!=(f=l[o])&&a<=f&&f<=h){const t=Math.floor((a-f)*i);v[Math.min(p,t+(d[t]<=f))].push(e[o])}}else for(o=0;o<u;++o)null!=(f=l[o])&&a<=f&&f<=h&&v[s(d,f,0,p)].push(e[o]);return v}return e.value=function(n){return arguments.length?(t="function"==typeof n?n:G(n),e):t},e.domain=function(t){return arguments.length?(n="function"==typeof t?t:G([t[0],t[1]]),e):n},e.thresholds=function(t){return arguments.length?(r="function"==typeof t?t:G(Array.isArray(t)?D.call(t):t),e):r},e}function Z(t,n){let r;if(void 0===n)for(const n of t)null!=n&&(r<n||void 0===r&&n>=n)&&(r=n);else{let e=-1;for(let o of t)null!=(o=n(o,++e,t))&&(r<o||void 0===r&&o>=o)&&(r=o)}return r}function $(t,n){let r,e=-1,o=-1;if(void 0===n)for(const n of t)++o,null!=n&&(r<n||void 0===r&&n>=n)&&(r=n,e=o);else for(let f of t)null!=(f=n(f,++o,t))&&(r<f||void 0===r&&f>=f)&&(r=f,e=o);return e}function tt(t,n){let r;if(void 0===n)for(const n of t)null!=n&&(r>n||void 0===r&&n>=n)&&(r=n);else{let e=-1;for(let o of t)null!=(o=n(o,++e,t))&&(r>o||void 0===r&&o>=o)&&(r=o)}return r}function nt(t,n){let r,e=-1,o=-1;if(void 0===n)for(const n of t)++o,null!=n&&(r>n||void 0===r&&n>=n)&&(r=n,e=o);else for(let f of t)null!=(f=n(f,++o,t))&&(r>f||void 0===r&&f>=f)&&(r=f,e=o);return e}function rt(t,n,r=0,e=1/0,o){if(n=Math.floor(n),r=Math.floor(Math.max(0,r)),e=Math.floor(Math.min(t.length-1,e)),!(r<=n&&n<=e))return t;for(o=void 0===o?C:z(o);e>r;){if(e-r>600){const f=e-r+1,i=n-r+1,u=Math.log(f),l=.5*Math.exp(2*u/3),c=.5*Math.sqrt(u*l*(f-l)/f)*(i-f/2<0?-1:1);rt(t,n,Math.max(r,Math.floor(n-i*l/f+c)),Math.min(e,Math.floor(n+(f-i)*l/f+c)),o)}const f=t[n];let i=r,u=e;for(et(t,r,n),o(t[e],f)>0&&et(t,r,e);i<u;){for(et(t,i,u),++i,--u;o(t[i],f)<0;)++i;for(;o(t[u],f)>0;)--u}0===o(t[r],f)?et(t,r,u):(++u,et(t,u,e)),u<=n&&(r=u+1),n<=u&&(e=u-1)}return t}function et(t,n,r){const e=t[n];t[n]=t[r],t[r]=e}function ot(t,r=n){let e,o=!1;if(1===r.length){let f;for(const i of t){const t=r(i);(o?n(t,f)>0:0===n(t,t))&&(e=i,f=t,o=!0)}}else for(const n of t)(o?r(n,e)>0:0===r(n,n))&&(e=n,o=!0);return e}function ft(t,n,r){if(t=Float64Array.from(function*(t,n){if(void 0===n)for(let n of t)null!=n&&(n=+n)>=n&&(yield n);else{let r=-1;for(let e of t)null!=(e=n(e,++r,t))&&(e=+e)>=e&&(yield e)}}(t,r)),(e=t.length)&&!isNaN(n=+n)){if(n<=0||e<2)return tt(t);if(n>=1)return Z(t);var e,o=(e-1)*n,f=Math.floor(o),i=Z(rt(t,f).subarray(0,f+1));return i+(tt(t.subarray(f+1))-i)*(o-f)}}function it(t,n,r=f){if(!isNaN(n=+n)){if(e=Float64Array.from(t,((n,e)=>f(r(t[e],e,t)))),n<=0)return nt(e);if(n>=1)return $(e);var e,o=Uint32Array.from(t,((t,n)=>n)),i=e.length-1,u=Math.floor(i*n);return rt(o,u,0,i,((t,n)=>C(e[t],e[n]))),(u=ot(o.subarray(0,u+1),(t=>e[t])))>=0?u:-1}}function ut(t,n){return[t,n]}function lt(t,r=n){if(1===r.length)return nt(t,r);let e,o=-1,f=-1;for(const n of t)++f,(o<0?0===r(n,n):r(n,e)<0)&&(e=n,o=f);return o}var ct=st(Math.random);function st(t){return function(n,r=0,e=n.length){let o=e-(r=+r);for(;o;){const e=t()*o--|0,f=n[o+r];n[o+r]=n[e+r],n[e+r]=f}return n}}function at(t){if(!(o=t.length))return[];for(var n=-1,r=tt(t,ht),e=new Array(r);++n<r;)for(var o,f=-1,i=e[n]=new Array(o);++f<o;)i[f]=t[f][n];return e}function ht(t){return t.length}function dt(t){return t instanceof InternSet?t:new InternSet(t)}function pt(t,n){const r=t[Symbol.iterator](),e=new Set;for(const t of n){const n=yt(t);if(e.has(n))continue;let o,f;for(;({value:o,done:f}=r.next());){if(f)return!1;const t=yt(o);if(e.add(t),Object.is(n,t))break}}return!0}function yt(t){return null!==t&&"object"==typeof t?t.valueOf():t}t.Adder=N,t.InternMap=InternMap,t.InternSet=InternSet,t.ascending=n,t.bin=Y,t.bisect=s,t.bisectCenter=c,t.bisectLeft=l,t.bisectRight=u,t.bisector=e,t.blur=function(t,n){if(!((n=+n)>=0))throw new RangeError("invalid r");let r=t.length;if(!((r=Math.floor(r))>=0))throw new RangeError("invalid length");if(!r||!n)return t;const e=m(n),o=t.slice();return e(t,o,0,r,1),e(o,t,0,r,1),e(t,o,0,r,1),t},t.blur2=a,t.blurImage=h,t.count=g,t.cross=function(...t){const n="function"==typeof t[t.length-1]&&function(t){return n=>t(...n)}(t.pop()),r=(t=t.map(w)).map(v),e=t.length-1,o=new Array(e+1).fill(0),f=[];if(e<0||r.some(M))return f;for(;;){f.push(o.map(((n,r)=>t[r][n])));let i=e;for(;++o[i]===r[i];){if(0===i)return n?f.map(n):f;o[i--]=0}}},t.cumsum=function(t,n){var r=0,e=0;return Float64Array.from(t,void 0===n?t=>r+=+t||0:o=>r+=+n(o,e++,t)||0)},t.descending=r,t.deviation=A,t.difference=function(t,...n){t=new InternSet(t);for(const r of n)for(const n of r)t.delete(n);return t},t.disjoint=function(t,n){const r=n[Symbol.iterator](),e=new InternSet;for(const n of t){if(e.has(n))return!1;let t,o;for(;({value:t,done:o}=r.next())&&!o;){if(Object.is(n,t))return!1;e.add(t)}}return!0},t.every=function(t,n){if("function"!=typeof n)throw new TypeError("test is not a function");let r=-1;for(const e of t)if(!n(e,++r,t))return!1;return!0},t.extent=x,t.fcumsum=function(t,n){const r=new N;let e=-1;return Float64Array.from(t,void 0===n?t=>r.add(+t||0):o=>r.add(+n(o,++e,t)||0))},t.filter=function(t,n){if("function"!=typeof n)throw new TypeError("test is not a function");const r=[];let e=-1;for(const o of t)n(o,++e,t)&&r.push(o);return r},t.flatGroup=function(t,...n){return j(I(t,...n),n)},t.flatRollup=function(t,n,...r){return j(R(t,n,...r),r)},t.fsum=function(t,n){const r=new N;if(void 0===n)for(let n of t)(n=+n)&&r.add(n);else{let e=-1;for(let o of t)(o=+n(o,++e,t))&&r.add(o)}return+r},t.greatest=ot,t.greatestIndex=function(t,r=n){if(1===r.length)return $(t,r);let e,o=-1,f=-1;for(const n of t)++f,(o<0?0===r(n,n):r(n,e)>0)&&(e=n,o=f);return o},t.group=F,t.groupSort=function(t,r,e){return(2!==r.length?P(q(t,r,e),(([t,r],[e,o])=>n(r,o)||n(t,e))):P(F(t,e),(([t,e],[o,f])=>r(e,f)||n(t,o)))).map((([t])=>t))},t.groups=I,t.histogram=Y,t.index=function(t,...n){return U(t,T,O,n)},t.indexes=function(t,...n){return U(t,Array.from,O,n)},t.intersection=function(t,...n){t=new InternSet(t),n=n.map(dt);t:for(const r of t)for(const e of n)if(!e.has(r)){t.delete(r);continue t}return t},t.least=function(t,r=n){let e,o=!1;if(1===r.length){let f;for(const i of t){const t=r(i);(o?n(t,f)<0:0===n(t,t))&&(e=i,f=t,o=!0)}}else for(const n of t)(o?r(n,e)<0:0===r(n,n))&&(e=n,o=!0);return e},t.leastIndex=lt,t.map=function(t,n){if("function"!=typeof t[Symbol.iterator])throw new TypeError("values is not iterable");if("function"!=typeof n)throw new TypeError("mapper is not a function");return Array.from(t,((r,e)=>n(r,e,t)))},t.max=Z,t.maxIndex=$,t.mean=function(t,n){let r=0,e=0;if(void 0===n)for(let n of t)null!=n&&(n=+n)>=n&&(++r,e+=n);else{let o=-1;for(let f of t)null!=(f=n(f,++o,t))&&(f=+f)>=f&&(++r,e+=f)}if(r)return e/r},t.median=function(t,n){return ft(t,.5,n)},t.medianIndex=function(t,n){return it(t,.5,n)},t.merge=function(t){return Array.from(function*(t){for(const n of t)yield*n}(t))},t.min=tt,t.minIndex=nt,t.mode=function(t,n){const r=new InternMap;if(void 0===n)for(let n of t)null!=n&&n>=n&&r.set(n,(r.get(n)||0)+1);else{let e=-1;for(let o of t)null!=(o=n(o,++e,t))&&o>=o&&r.set(o,(r.get(o)||0)+1)}let e,o=0;for(const[t,n]of r)n>o&&(o=n,e=t);return e},t.nice=W,t.pairs=function(t,n=ut){const r=[];let e,o=!1;for(const f of t)o&&r.push(n(e,f)),e=f,o=!0;return r},t.permute=L,t.quantile=ft,t.quantileIndex=it,t.quantileSorted=function(t,n,r=f){if((e=t.length)&&!isNaN(n=+n)){if(n<=0||e<2)return+r(t[0],0,t);if(n>=1)return+r(t[e-1],e-1,t);var e,o=(e-1)*n,i=Math.floor(o),u=+r(t[i],i,t);return u+(+r(t[i+1],i+1,t)-u)*(o-i)}},t.quickselect=rt,t.range=function(t,n,r){t=+t,n=+n,r=(o=arguments.length)<2?(n=t,t=0,1):o<3?1:+r;for(var e=-1,o=0|Math.max(0,Math.ceil((n-t)/r)),f=new Array(o);++e<o;)f[e]=t+e*r;return f},t.rank=function(t,r=n){if("function"!=typeof t[Symbol.iterator])throw new TypeError("values is not iterable");let e=Array.from(t);const o=new Float64Array(e.length);2!==r.length&&(e=e.map(r),r=n);const f=(t,n)=>r(e[t],e[n]);let i,u;return(t=Uint32Array.from(e,((t,n)=>n))).sort(r===n?(t,n)=>C(e[t],e[n]):z(f)),t.forEach(((t,n)=>{const r=f(t,void 0===i?t:i);r>=0?((void 0===i||r>0)&&(i=t,u=n),o[t]=u):o[t]=NaN})),o},t.reduce=function(t,n,r){if("function"!=typeof n)throw new TypeError("reducer is not a function");const e=t[Symbol.iterator]();let o,f,i=-1;if(arguments.length<3){if(({done:o,value:r}=e.next()),o)return;++i}for(;({done:o,value:f}=e.next()),!o;)r=n(r,f,++i,t);return r},t.reverse=function(t){if("function"!=typeof t[Symbol.iterator])throw new TypeError("values is not iterable");return Array.from(t).reverse()},t.rollup=q,t.rollups=R,t.scan=function(t,n){const r=lt(t,n);return r<0?void 0:r},t.shuffle=ct,t.shuffler=st,t.some=function(t,n){if("function"!=typeof n)throw new TypeError("test is not a function");let r=-1;for(const e of t)if(n(e,++r,t))return!0;return!1},t.sort=P,t.subset=function(t,n){return pt(n,t)},t.sum=function(t,n){let r=0;if(void 0===n)for(let n of t)(n=+n)&&(r+=n);else{let e=-1;for(let o of t)(o=+n(o,++e,t))&&(r+=o)}return r},t.superset=pt,t.thresholdFreedmanDiaconis=function(t,n,r){const e=g(t),o=ft(t,.75)-ft(t,.25);return e&&o?Math.ceil((r-n)/(2*o*Math.pow(e,-1/3))):1},t.thresholdScott=function(t,n,r){const e=g(t),o=A(t);return e&&o?Math.ceil((r-n)*Math.cbrt(e)/(3.49*o)):1},t.thresholdSturges=X,t.tickIncrement=V,t.tickStep=function(t,n,r){r=+r;const e=(n=+n)<(t=+t),o=e?V(n,t,r):V(t,n,r);return(e?-1:1)*(o<0?1/-o:o)},t.ticks=Q,t.transpose=at,t.union=function(...t){const n=new InternSet;for(const r of t)for(const t of r)n.add(t);return n},t.variance=b,t.zip=function(){return at(arguments)}}));
@@ -302,8 +387,8 @@ const globe = (() => {
 
   function tell() {
     note.textContent = current && place(current)
-      ? `${current.name}: ${current.at ? 'место отмечено на карте' : 'точного места в каталоге нет, показана страна'}.`
-      : pts.length ? `На карте ${pts.length.toLocaleString('ru')} самых популярных станций с известным местом.` : 'Загружаю точки…';
+      ? `${current.name}: ${current.at ? T('место отмечено на карте') : T('точного места в каталоге нет, показана страна')}.`
+      : pts.length ? T('На карте {0} самых популярных станций с известным местом.', pts.length.toLocaleString(LOCALE)) : T('Загружаю точки…');
   }
   function go() {
     if (tab !== 'map') return;
@@ -321,14 +406,14 @@ const globe = (() => {
   async function refresh() {
     const p = filterParams(), want = JSON.stringify([p, $('country').value]);
     if (want === key) return;
-    key = want; const my = ++ask; note.textContent = 'Загружаю точки…';
+    key = want; const my = ++ask; note.textContent = T('Загружаю точки…');
     try {
       const raw = await api('stations/search', { ...p, has_geo_info: true, limit: 2500 });
       if (my !== ask) return;
       const eu = $('country').value === 'EU';
       pts = raw.filter(s => !eu || EUROPE.includes(s.countrycode)).map(clean).filter(s => s.at && isWeb(s.url));
-      tell(); if (!pts.length) note.textContent = 'По этим условиям нет станций с известным местом.';
-    } catch { if (my === ask) { key = ''; note.textContent = 'Не удалось загрузить точки. Откройте карту ещё раз.'; } }
+      tell(); if (!pts.length) note.textContent = T('По этим условиям нет станций с известным местом.');
+    } catch { if (my === ask) { key = ''; note.textContent = T('Не удалось загрузить точки. Откройте карту ещё раз.'); } }
     redraw();
   }
   async function pick(x, y) {
@@ -342,14 +427,14 @@ const globe = (() => {
     const at = proj.invert([x, y]);
     if (!at || !(d3.geoDistance(at, [-rot[0], -rot[1]]) < Math.PI / 2)) return;
     const c = countries.find(f => d3.geoContains(f, at)); if (!c?.id) return;
-    const my = ++ask; note.textContent = `${countryName(c.id)}: загружаю станции…`;
+    const my = ++ask; note.textContent = T('{0}: загружаю станции…', countryName(c.id));
     try {
       const raw = await api('stations/search', { ...filterParams(), countrycode: c.id, limit: 100 });
       if (my !== ask) return;
       const seen = new Set();
       mapList = raw.map(clean).filter(s => isWeb(s.url) && !seen.has(s.url) && seen.add(s.url)); render();
-      note.textContent = mapList.length ? `${countryName(c.id)}: станции страны в списке под картой.` : `${countryName(c.id)}: по этим условиям станций нет.`;
-    } catch { if (my === ask) note.textContent = 'Каталог не отвечает.'; }
+      note.textContent = mapList.length ? T('{0}: станции страны в списке под картой.', countryName(c.id)) : T('{0}: по этим условиям станций нет.', countryName(c.id));
+    } catch { if (my === ask) note.textContent = T('Каталог не отвечает.'); }
   }
 
   // Pointer position in the canvas's own pixels, also when the page is enlarged.
@@ -2693,17 +2778,17 @@ const $ = id => document.getElementById(id);
 const audio = $('audio');
 const PAGE = 60;
 const HLS_LIB = 'https://cdn.jsdelivr.net/npm/hls.js@1.7.4/dist/hls.light.min.js';
-const GENRES = [['', 'Все жанры'], ['retro', 'Ретро'], ['pop', 'Поп'], ['rock', 'Рок'], ['jazz', 'Джаз'], ['classical', 'Классика'], ['electronic', 'Электроника'], ['ambient', 'Эмбиент'], ['lounge', 'Лаундж'], ['news', 'Новости'], ['talk', 'Разговорное'], ['80s', '80-е'], ['90s', '90-е'], ['hiphop', 'Хип-хоп'], ['soul', 'Соул'], ['blues', 'Блюз'], ['metal', 'Метал'], ['folk', 'Фолк'], ['reggae', 'Регги'], ['chanson', 'Шансон']];
+const GENRES = [['', T('Все жанры')], ['retro', T('Ретро')], ['pop', T('Поп')], ['rock', T('Рок')], ['jazz', T('Джаз')], ['classical', T('Классика')], ['electronic', T('Электроника')], ['ambient', T('Эмбиент')], ['lounge', T('Лаундж')], ['news', T('Новости')], ['talk', T('Разговорное')], ['80s', T('80-е')], ['90s', T('90-е')], ['hiphop', T('Хип-хоп')], ['soul', T('Соул')], ['blues', T('Блюз')], ['metal', T('Метал')], ['folk', T('Фолк')], ['reggae', T('Регги')], ['chanson', T('Шансон')]];
 // Shown at once on a phone; the rest open with a button.
 const TOP_GENRES = ['', 'retro', 'news', 'pop', 'rock', 'jazz', 'classical', 'electronic', '80s'];
-const LANGS = [['', 'Все языки'], ['russian', 'Русский'], ['english', 'Английский'], ['german', 'Немецкий'], ['french', 'Французский'], ['spanish', 'Испанский'], ['italian', 'Итальянский'], ['portuguese', 'Португальский'], ['ukrainian', 'Украинский'], ['polish', 'Польский'], ['latvian', 'Латышский'], ['lithuanian', 'Литовский'], ['estonian', 'Эстонский'], ['hebrew', 'Иврит'], ['turkish', 'Турецкий'], ['japanese', 'Японский']];
+const LANGS = [['', T('Все языки')], ['russian', T('Русский')], ['english', T('Английский')], ['german', T('Немецкий')], ['french', T('Французский')], ['spanish', T('Испанский')], ['italian', T('Итальянский')], ['portuguese', T('Португальский')], ['ukrainian', T('Украинский')], ['polish', T('Польский')], ['latvian', T('Латышский')], ['lithuanian', T('Литовский')], ['estonian', T('Эстонский')], ['hebrew', T('Иврит')], ['turkish', T('Турецкий')], ['japanese', T('Японский')]];
 // 'EU' stands for all of Europe including Russia; it leads the country list, then the priority countries.
 const EUROPE = 'RU DE GB AT CH AL AD BY BE BA BG HR CY CZ DK EE FO FI FR GI GR GG HU IS IE IM IT JE XK LV LI LT LU MT MD MC ME NL MK NO PL PT RO SM RS SK SI ES SE TR UA VA'.split(' ');
-const QUICK = [['EU', 'Вся Европа'], ['RU', 'Россия'], ['LV', 'Латвия'], ['DE', 'Германия'], ['GB', 'Великобритания'], ['AT', 'Австрия'], ['CH', 'Швейцария'], ['', 'Весь мир']];
+const QUICK = [['EU', T('Вся Европа')], ['RU', T('Россия')], ['LV', T('Латвия')], ['DE', T('Германия')], ['GB', T('Великобритания')], ['AT', T('Австрия')], ['CH', T('Швейцария')], ['', T('Весь мир')]];
 
 // The number lives in one place: data-version in index.html.
 const VERSION = +document.documentElement.dataset.version;
-$('ver').textContent = 'версия ' + VERSION;
+$('ver').textContent = T('версия ') + VERSION;
 
 /* ---------- phones set to "desktop site" ---------- */
 // That browser setting ignores the page's phone layout and shrinks a 980 px page onto the screen.
@@ -2732,7 +2817,7 @@ const isFav = s => favs.some(f => f.id === s.id);
 const NOGROUP = '\u0000';
 let group = store.get('group', '');
 const groupsOf = s => Array.isArray(s.g) ? s.g : [];
-const groupNames = () => [...new Set(favs.flatMap(groupsOf))].sort((a, b) => a.localeCompare(b, 'ru'));
+const groupNames = () => [...new Set(favs.flatMap(groupsOf))].sort((a, b) => a.localeCompare(b, LOCALE));
 const favView = () => !group ? favs : favs.filter(s => group === NOGROUP ? !groupsOf(s).length : groupsOf(s).includes(group));
 
 /* ---------- station catalogue (Radio Browser) ---------- */
@@ -2754,16 +2839,16 @@ async function api(path, params = {}) {
   }
   throw err;
 }
-let regions; try { regions = new Intl.DisplayNames(['ru'], { type: 'region' }); } catch {}
+let regions; try { regions = new Intl.DisplayNames([LANG], { type: 'region' }); } catch {}
 const countryName = c => { try { return (c && regions?.of(c)) || c || ''; } catch { return c; } };
 const isWeb = u => /^https?:\/\//i.test(u || '');
 const clean = s => ({
-  id: s.stationuuid, name: (s.name || '').trim() || 'Без названия', url: s.url_resolved || s.url, hls: !!s.hls,
+  id: s.stationuuid, name: (s.name || '').trim() || T('Без названия'), url: s.url_resolved || s.url, hls: !!s.hls,
   cc: s.countrycode || '', tags: (s.tags || '').split(',').map(t => t.trim()).filter(Boolean).slice(0, 3).join(', '),
   codec: s.codec === 'UNKNOWN' ? '' : s.codec || '', bitrate: s.bitrate || 0,
   ...(Number.isFinite(s.geo_lat) && Number.isFinite(s.geo_long) ? { at: [s.geo_long, s.geo_lat] } : {})
 });
-const describe = s => [countryName(s.cc), s.tags, s.codec && (s.codec + (s.bitrate ? ' ' + s.bitrate + ' кбит/с' : ''))].filter(Boolean).join(' · ');
+const describe = s => [countryName(s.cc), s.tags, s.codec && (s.codec + (s.bitrate ? ' ' + s.bitrate + T(' кбит/с') : ''))].filter(Boolean).join(' · ');
 
 const about = s => [flag(s.cc), describe(s)];
 const option = (t, v) => { const o = new Option(t, v); o.prepend(flag(v)); return o; };
@@ -2812,12 +2897,12 @@ async function load(more = false) {
     if (my !== loading) return;
     failed = true;
     if (!more) { all = []; $('more').dataset.has = ''; }
-    say('Каталог не отвечает');
+    say(T('Каталог не отвечает'));
   }
   $('more').disabled = false;
   $('list').removeAttribute('aria-busy');
   if (tab === 'all') render();
-  if (!current && !failed) say(all.length ? 'Готово к прослушиванию' : 'Ничего не найдено');
+  if (!current && !failed) say(all.length ? T('Готово к прослушиванию') : T('Ничего не найдено'));
 }
 let failed = false;
 
@@ -2832,12 +2917,12 @@ function render() {
     const d = document.createElement('small'); d.append(...about(s));
     b.append(n, d); b.onclick = () => { stopSurf(); tune(queue()[i], 0); };
     const h = document.createElement('button'); h.className = 'h'; h.innerHTML = heart;
-    h.setAttribute('aria-label', 'Избранное: ' + s.name); h.setAttribute('aria-pressed', isFav(s));
+    h.setAttribute('aria-label', T('Избранное: ') + s.name); h.setAttribute('aria-pressed', isFav(s));
     h.onclick = () => toggleFav(s);
     if (tab === 'fav') {
       d.replaceChildren(flag(s.cc), [groupsOf(s).join(', '), describe(s)].filter(Boolean).join(' · '));
-      const g = document.createElement('button'); g.className = 'g'; g.textContent = 'Группы';
-      g.setAttribute('aria-label', 'Группы станции ' + s.name); g.onclick = () => editGroups(s.id);
+      const g = document.createElement('button'); g.className = 'g'; g.textContent = T('Группы');
+      g.setAttribute('aria-label', T('Группы станции ') + s.name); g.onclick = () => editGroups(s.id);
       li.classList.add('grouped'); li.append(b, g, h);
     } else li.append(b, h);
     return li;
@@ -2850,7 +2935,7 @@ function render() {
   }));
   $('more').hidden = tab !== 'all' || !$('more').dataset.has;
   const e = $('empty'); e.hidden = q.length > 0;
-  e.textContent = tab === 'fav' ? 'Здесь появятся станции, которые вы отметите сердечком.' : tab === 'hist' ? 'Здесь появятся станции, которые вы слушали.' : tab === 'map' ? 'Нажмите на точку, чтобы услышать станции этого места, или на страну, чтобы увидеть её список.' : failed ? 'Не удалось получить список станций. Проверьте интернет и обновите страницу.' : 'По этим условиям станций нет. Уберите один из фильтров.';
+  e.textContent = tab === 'fav' ? T('Здесь появятся станции, которые вы отметите сердечком.') : tab === 'hist' ? T('Здесь появятся станции, которые вы слушали.') : tab === 'map' ? T('Нажмите на точку, чтобы услышать станции этого места, или на страну, чтобы увидеть её список.') : failed ? T('Не удалось получить список станций. Проверьте интернет и обновите страницу.') : T('По этим условиям станций нет. Уберите один из фильтров.');
   $('favn').textContent = favs.length || '';
   mark(false);
 }
@@ -2875,7 +2960,7 @@ function toggleFav(s) {
 function drawGroups() {
   const names = groupNames();
   if (group && !favView().length) { group = ''; store.set('group', ''); }
-  const chips = names.length ? [['', 'Все'], ...names.map(n => [n, n]), ...(favs.some(s => !groupsOf(s).length) ? [[NOGROUP, 'Без группы']] : [])] : [];
+  const chips = names.length ? [['', T('Все')], ...names.map(n => [n, n]), ...(favs.some(s => !groupsOf(s).length) ? [[NOGROUP, T('Без группы')]] : [])] : [];
   $('groups').replaceChildren(...chips.map(([v, t]) => {
     const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', v === group);
     const n = !v ? favs.length : favs.filter(s => v === NOGROUP ? !groupsOf(s).length : groupsOf(s).includes(v)).length;
@@ -2958,14 +3043,14 @@ function tune(s, step = 0) {
   if (secure && !/^https:/i.test(s.url) && step) { fails++; if (fails < source().length) { current = s; return hop(step, source); } }
   retries = 0; current = s;
   $('name').textContent = s.name; $('meta').replaceChildren(...about(s));
-  document.title = s.name + ' – Радиосёрфер';
+  document.title = s.name + T(' – Радиосёрфер');
   store.set('last', s);
   mark(); session(); start();
   $('where').hidden = !s.at && !s.cc; globe.go();
 }
 async function start() {
   const my = ++token, s = current;
-  detach(); wanted = true; heard = false; cutOff = false; icon(); say('Настраиваюсь…');
+  detach(); wanted = true; heard = false; cutOff = false; icon(); say(T('Настраиваюсь…'));
   watchdog = setTimeout(() => my === token && fail(), 12000);
   try {
     const isHls = s.hls || /\.m3u8(\?|$)/i.test(s.url);
@@ -2978,20 +3063,20 @@ async function start() {
     await audio.play();
   } catch (e) {
     if (my !== token || e.name === 'AbortError') return;
-    if (e.name === 'NotAllowedError') { stop(true); say('Нажмите «Слушать»'); } else fail();
+    if (e.name === 'NotAllowedError') { stop(true); say(T('Нажмите «Слушать»')); } else fail();
   }
 }
 function fail() {
   token++; if (!wanted) return;
   detach();
   if (surfing && surfList().length > 1) {       // surfing never waits for a silent or dropped station: on to the next one
-    if (++fails < Math.min(surfList().length, 40)) { say('Станция молчит, ищу дальше…'); return hop(1, surfList); }
+    if (++fails < Math.min(surfList().length, 40)) { say(T('Станция молчит, ищу дальше…')); return hop(1, surfList); }
   } else if (heard || retries) {                       // a station that was playing dropped out: reconnect
-    if (retries++ < 3) { say('Связь прервалась, подключаюсь снова…'); const my = token; setTimeout(() => my === token && wanted && start(), 1500 * retries); return; }
-  } else if (dir && ++fails < 8 && source().length > 1) { say('Станция молчит, ищу дальше…'); return hop(dir, source); }
-  stopSurf(); stop(); say(secure && !/^https:/i.test(current.url) ? 'Эта станция играет только в файле для компьютера' : 'Станция не отвечает');
+    if (retries++ < 3) { say(T('Связь прервалась, подключаюсь снова…')); const my = token; setTimeout(() => my === token && wanted && start(), 1500 * retries); return; }
+  } else if (dir && ++fails < 8 && source().length > 1) { say(T('Станция молчит, ищу дальше…')); return hop(dir, source); }
+  stopSurf(); stop(); say(secure && !/^https:/i.test(current.url) ? T('Эта станция играет только в файле для компьютера') : T('Станция не отвечает'));
 }
-function stop(full = false) { wanted = false; cutOff = false; token++; full ? release() : hold(); icon(); if (current) say('Пауза'); }
+function stop(full = false) { wanted = false; cutOff = false; token++; full ? release() : hold(); icon(); if (current) say(T('Пауза')); }
 const resume = () => { if (wanted) return; if (!current) return toggle(); dir = 0; retries = 0; start(); };
 const pause = () => { if (wanted) { hush(); stopSurf(); stop(); } };
 function toggle() {
@@ -3012,14 +3097,14 @@ function hop(step, from = queue) {
 }
 function icon() {
   $('playicon').setAttribute('d', wanted ? 'M6 6h12v12H6z' : 'M7 4v16l13-8z');
-  $('play').setAttribute('aria-label', wanted ? 'Остановить' : 'Слушать');
+  $('play').setAttribute('aria-label', wanted ? T('Остановить') : T('Слушать'));
   if ('mediaSession' in navigator) navigator.mediaSession.playbackState = wanted ? 'playing' : 'paused';
 }
 audio.addEventListener('playing', () => {
   if (cutOff && !wanted) return resume();       // the phone gave the sound back after a call
   if (!wanted || holding) return;
   clearTimeout(watchdog); const first = !heard; heard = true; fails = 0; retries = 0;
-  say(surfing ? 'Сёрфинг: в эфире' : 'В эфире');
+  say(surfing ? T('Сёрфинг: в эфире') : T('В эфире'));
   if (!first) return;
   api('url/' + current.id).catch(() => {});     // counts the listen for the community ranking
   hist = [current, ...hist.filter(h => h.id !== current.id)].slice(0, 50); store.set('hist', hist);
@@ -3027,19 +3112,19 @@ audio.addEventListener('playing', () => {
 });
 audio.addEventListener('waiting', () => {
   if (!wanted || !heard) return;
-  say('Буферизация…'); clearTimeout(watchdog);
+  say(T('Буферизация…')); clearTimeout(watchdog);
   const my = token; watchdog = setTimeout(() => my === token && fail(), 15000);
 });
 audio.addEventListener('error', () => {
   // The station closed the connection during a pause; the clip keeps the media controls alive.
-  if (plain && !wanted) { heard = false; note('станция закрыла связь на паузе'); return hold(); }
+  if (plain && !wanted) { heard = false; note(T('станция закрыла связь на паузе')); return hold(); }
   if (wanted && audio.getAttribute('src') && !hls) fail(); });
 audio.addEventListener('ended', () => { if (wanted) fail(); });
 // A pause that did not come from us: a phone call, another player, headphones disconnected.
 // Leave the element alone so the phone can hand the sound back; the play button starts the live stream afresh.
 audio.addEventListener('pause', () => {
   if (!wanted || !heard || audio.ended || !audio.getAttribute('src')) return;
-  stopSurf(); clearTimeout(watchdog); wanted = false; cutOff = true; icon(); say('Пауза'); note('браузер сам остановил звук');
+  stopSurf(); clearTimeout(watchdog); wanted = false; cutOff = true; icon(); say(T('Пауза')); note(T('браузер сам остановил звук'));
 });
 
 /* ---------- auto surfing ---------- */
@@ -3053,15 +3138,15 @@ function surfList() {
 function armSurf() { clearTimeout(surfTimer); surfTimer = setTimeout(() => surfing && hop(1, surfList), $('step').value * 1000); }
 function stopSurf() {
   clearTimeout(surfTimer); if (!surfing) return;
-  surfing = false; $('surf').setAttribute('aria-pressed', false); $('surf').textContent = 'Сёрфинг';
-  if (wanted && heard) say('В эфире');
+  surfing = false; $('surf').setAttribute('aria-pressed', false); $('surf').textContent = T('Сёрфинг');
+  if (wanted && heard) say(T('В эфире'));
 }
 $('surf').onclick = () => {
   if (surfing) return stopSurf();
   surfTab = queue().length ? tab : 'all'; surfRoute = [...listOf(surfTab)];
   if (!surfRoute.length) return;
-  fails = 0; surfing = true; $('surf').setAttribute('aria-pressed', true); $('surf').textContent = 'Остаться';
-  if (wanted && heard) { say('Сёрфинг: в эфире'); armSurf(); } else hop(1, surfList);
+  fails = 0; surfing = true; $('surf').setAttribute('aria-pressed', true); $('surf').textContent = T('Остаться');
+  if (wanted && heard) { say(T('Сёрфинг: в эфире')); armSurf(); } else hop(1, surfList);
 };
 $('step').onchange = () => { store.set('step', $('step').value); if (surfing && heard) armSurf(); };
 
@@ -3102,7 +3187,7 @@ $('sleep').onchange = () => { sleepAt = +$('sleep').value ? Date.now() + $('slee
 setInterval(() => {
   if (!sleepAt) return;
   const left = sleepAt - Date.now();
-  if (left <= 0) { sleepAt = 0; $('sleep').value = '0'; stopSurf(); stop(true); audio.volume = $('vol').value / 100; say('Таймер сна: выключено'); }
+  if (left <= 0) { sleepAt = 0; $('sleep').value = '0'; stopSurf(); stop(true); audio.volume = $('vol').value / 100; say(T('Таймер сна: выключено')); }
   else if (left < 20000) audio.volume = $('vol').value / 100 * left / 20000;
 }, 1000);
 $('sleep').addEventListener('change', () => { audio.volume = $('vol').value / 100; });
@@ -3115,15 +3200,15 @@ const beep = clip(2, t => t % .5 < .25 && t < 1.5 ? 12000 * Math.sin(2 * Math.PI
 const keeper = new Audio(); keeper.loop = true;
 const LATE = 30 * 60000, RISE = 30000, QUIET = 25000;
 let alarmAt = 0, rang = 0, lastSound = 0;       // rang: when it went off, 0 once answered
-const hhmm = t => new Date(t).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });
+const hhmm = t => new Date(t).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
 function setAlarm(at) {
   alarmAt = at; store.set('alarmAt', at);
-  $('alarmset').textContent = at ? 'Выключить' : 'Включить'; $('alarmset').setAttribute('aria-pressed', !!at);
+  $('alarmset').textContent = at ? T('Выключить') : T('Включить'); $('alarmset').setAttribute('aria-pressed', !!at);
   $('bell').hidden = $('alarmnote').hidden = !at;
   if (!at) { if (!rang) keeper.pause(); return; }
   const min = Math.round((at - Date.now()) / 60000);
   $('bell').textContent = '⏰ ' + hhmm(at);
-  $('alarmnote').textContent = `Зазвонит в ${hhmm(at)}, через ${min >= 60 ? Math.floor(min / 60) + ' ч ' : ''}${min % 60} мин. Не закрывайте Радиосёрфер и не выключайте звук на устройстве.`;
+  $('alarmnote').textContent = T('Зазвонит в {0}, через {1}. Не закрывайте Радиосёрфер и не выключайте звук на устройстве.', hhmm(at), min >= 60 ? T('{0} ч {1} мин', Math.floor(min / 60), min % 60) : T('{0} мин', min));
   keeper.src = hum; keepAwake();
 }
 // After a reload the browser allows sound only once the page has been touched.
@@ -3141,7 +3226,7 @@ function ring() {
   rang = lastSound = Date.now(); setAlarm(0);
   sleepAt = 0; $('sleep').value = '0';
   $('vol').value = Math.max($('vol').value, 60); store.set('vol', $('vol').value);   // it may have been turned down for the night
-  $('ringtitle').textContent = 'Будильник, ' + hhmm(rang);
+  $('ringtitle').textContent = T('Будильник, ') + hhmm(rang);
   $('ring').returnValue = ''; if (!$('ring').open) $('ring').showModal();
   if (!(wanted && heard)) { audio.volume = $('vol').value / 1000; stopSurf(); source = queue; fails = 0; tune(current || favs[0] || queue()[0], 1); }
 }
@@ -3155,7 +3240,7 @@ $('ring').addEventListener('close', () => {
 function alarmTick() {
   const now = Date.now();
   if (alarmAt && now >= alarmAt) {
-    if (now - alarmAt < LATE) ring(); else { const t = hhmm(alarmAt); setAlarm(0); say(`Будильник на ${t} пропущен: приложение спало`); }
+    if (now - alarmAt < LATE) ring(); else { const t = hhmm(alarmAt); setAlarm(0); say(T('Будильник на {0} пропущен: приложение спало', t)); }
   }
   if (!rang) return;
   audio.volume = $('vol').value / 100 * Math.min(1, .1 + (now - rang) / RISE);
@@ -3176,37 +3261,37 @@ addEventListener('keydown', e => {
 });
 function session() {
   if (!('mediaSession' in navigator)) return;
-  navigator.mediaSession.metadata = new MediaMetadata({ title: current.name, artist: describe(current), album: 'Радиосёрфер', artwork: secure ? [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png' }] : [] });
+  navigator.mediaSession.metadata = new MediaMetadata({ title: current.name, artist: describe(current), album: T('Радиосёрфер'), artwork: secure ? [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png' }] : [] });
 }
 const budStep = d => { stopSurf(); fails = 0; hop(d, headphoneList); };
 // Headphones guess by themselves whether a tap means play or pause, and can guess wrong.
 // So a "pause" that arrives while the radio is already paused turns it back on.
 const COMMANDS = {
-  play: ['включить', resume], pause: ['пауза', () => wanted ? pause() : resume()], stop: ['стоп', pause],
-  nexttrack: ['следующая', () => budStep(1)], previoustrack: ['предыдущая', () => budStep(-1)]
+  play: [T('включить'), resume], pause: [T('пауза'), () => wanted ? pause() : resume()], stop: [T('стоп'), pause],
+  nexttrack: [T('следующая'), () => budStep(1)], previoustrack: [T('предыдущая'), () => budStep(-1)]
 };
 // ... unless it follows within 1.5 s: that is the same gesture reported twice, not a second tap.
 const REPEAT = 1500;
 let lastCommand = 0, pausedAt = 0, heardCommands = [];
 const journal = [];
 function note(what) {
-  const d = new Date(), t = d.toLocaleTimeString('ru') + '.' + String(d.getMilliseconds()).padStart(3, '0');
-  journal.push(`${t} ${what} | радио: ${wanted ? 'играет' : 'пауза'}`);
+  const d = new Date(), t = d.toLocaleTimeString(LOCALE) + '.' + String(d.getMilliseconds()).padStart(3, '0');
+  journal.push(T('{0} {1} | радио: {2}', t, what, wanted ? T('играет') : T('пауза')));
   if (journal.length > 60) journal.shift();
-  $('log').value = `Версия ${VERSION}\n` + journal.join('\n');
+  $('log').value = T('Версия {0}', VERSION) + '\n' + journal.join('\n');
 }
 $('copylog').onclick = async () => {
   try { await navigator.clipboard.writeText($('log').value); } catch { $('log').select(); document.execCommand('copy'); }
-  $('copylog').textContent = 'Скопировано'; setTimeout(() => { $('copylog').textContent = 'Скопировать журнал'; }, 2000);
+  $('copylog').textContent = T('Скопировано'); setTimeout(() => { $('copylog').textContent = T('Скопировать журнал'); }, 2000);
 };
-navigator.mediaDevices?.addEventListener?.('devicechange', () => note('Windows: изменились звуковые устройства'));
+navigator.mediaDevices?.addEventListener?.('devicechange', () => note(T('Windows: изменились звуковые устройства')));
 if ('mediaSession' in navigator) for (const [a, [label, run]] of Object.entries(COMMANDS)) try {
   navigator.mediaSession.setActionHandler(a, () => {
     const now = Date.now(), twice = now - lastCommand < 350 || (a === 'pause' && !wanted && now - pausedAt < REPEAT); lastCommand = now;
-    heardCommands = [`${label}${twice ? ' (повтор)' : ''} ${new Date().toLocaleTimeString('ru')}`, ...heardCommands].slice(0, 6);
-    $('buddy').textContent = 'Команды с наушников: ' + heardCommands.join(' · ');
-    note('наушники: ' + label + (twice ? ' (повтор, пропущено)' : ''));
-    if (!twice) { const was = wanted; run(); if (was && !wanted) pausedAt = now; note('  после команды'); }
+    heardCommands = [label + (twice ? T(' (повтор)') : '') + ' ' + new Date().toLocaleTimeString(LOCALE), ...heardCommands].slice(0, 6);
+    $('buddy').textContent = T('Команды с наушников: ') + heardCommands.join(' · ');
+    note(T('наушники: ') + label + (twice ? T(' (повтор, пропущено)') : ''));
+    if (!twice) { const was = wanted; run(); if (was && !wanted) pausedAt = now; note(T('  после команды')); }
   });
 } catch {}
 
@@ -3234,15 +3319,15 @@ function drawQuick() {
 function fillCountries(others = []) {
   const keep = $('country').value, group = (label, codes) => {
     const g = document.createElement('optgroup'); g.label = label;
-    g.append(...codes.map(c => [c, countryName(c)]).sort((a, b) => a[1].localeCompare(b[1], 'ru')).map(([v, t]) => option(t, v))); return g;
+    g.append(...codes.map(c => [c, countryName(c)]).sort((a, b) => a[1].localeCompare(b[1], LOCALE)).map(([v, t]) => option(t, v))); return g;
   };
-  $('country').replaceChildren(option('Вся Европа', 'EU'), new Option('Весь мир', ''), group('Европа', EUROPE), group('Другие страны', others));
+  $('country').replaceChildren(option(T('Вся Европа'), 'EU'), new Option(T('Весь мир'), ''), group(T('Европа'), EUROPE), group(T('Другие страны'), others));
   $('country').value = keep;
 }
 $('more').onclick = () => load(true);
 let allGenres = false;
 function drawGenres() {
-  const more = document.createElement('button'); more.type = 'button'; more.className = 'phone more'; more.textContent = allGenres ? 'Свернуть' : 'Ещё жанры';
+  const more = document.createElement('button'); more.type = 'button'; more.className = 'phone more'; more.textContent = allGenres ? T('Свернуть') : T('Ещё жанры');
   more.setAttribute('aria-expanded', allGenres); more.onclick = () => { allGenres = !allGenres; drawGenres(); $('genres').querySelector('.more').focus(); };
   $('genres').replaceChildren(...GENRES.map(([v, t]) => {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', v === genre);
@@ -3258,14 +3343,14 @@ $('export').onclick = () => {
 $('import').onchange = async e => {
   try {
     const got = JSON.parse(await e.target.files[0].text()).filter(s => s && typeof s.id === 'string' && typeof s.name === 'string' && isWeb(s.url));
-    saveFavs([...favs, ...got.filter(s => !isFav(s))]); render(); say('Избранное загружено');
-  } catch { say('Этот файл не подходит'); }
+    saveFavs([...favs, ...got.filter(s => !isFav(s))]); render(); say(T('Избранное загружено'));
+  } catch { say(T('Этот файл не подходит')); }
   e.target.value = '';
 };
 $('own').onsubmit = e => {
   e.preventDefault(); const url = $('ownurl').value.trim();
-  if (!isWeb(url)) return say('Нужен адрес, который начинается с http');
-  if (secure && !/^https:/i.test(url)) return say('Нужен адрес https: браузер не пропустит http');
+  if (!isWeb(url)) return say(T('Нужен адрес, который начинается с http'));
+  if (secure && !/^https:/i.test(url)) return say(T('Нужен адрес https: браузер не пропустит http'));
   toggleFav({ id: 'own-' + Date.now(), name: $('ownname').value.trim(), url, hls: false, cc: '', tags: '', codec: '', bitrate: 0 }); e.target.reset();
 };
 
@@ -3285,7 +3370,7 @@ addEventListener('resize', () => mark(false));
   drawGenres();
   $('alarm').value = store.get('alarm', '07:30'); if (store.get('alarmAt', 0)) setAlarm(store.get('alarmAt', 0));
   const last = store.get('last', null);
-  if (last) { current = last; $('name').textContent = last.name; $('meta').replaceChildren(...about(last)); $('where').hidden = !last.at && !last.cc; session(); say('Нажмите «Слушать», чтобы продолжить'); }
+  if (last) { current = last; $('name').textContent = last.name; $('meta').replaceChildren(...about(last)); $('where').hidden = !last.at && !last.cc; session(); say(T('Нажмите «Слушать», чтобы продолжить')); }
   if (favs.length && store.get('tab') === 'fav') document.querySelector('[data-tab=fav]').click(); else render();
   load();
   api('countrycodes').then(list => {
@@ -3295,7 +3380,7 @@ addEventListener('resize', () => mark(false));
   fetch('https://pavlovics12-source.github.io/radio-serfer/version.json', { cache: 'no-store' }).then(r => r.json()).then(({ version }) => {
     if (!(version > VERSION)) return;
     $('newer').hidden = false;
-    $('newer').textContent = `Вышла версия ${Number(version)}. ` + (secure ? 'Обновите страницу.' : `Скачайте в чате проекта файл radio-serfer-v${Number(version)}.html.`);
+    $('newer').textContent = T('Вышла версия {0}. ', Number(version)) + (secure ? T('Обновите страницу.') : T('Скачайте в чате проекта файл radio-serfer-v{0}.html.', Number(version)));
   }).catch(() => {});
   if (secure && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
@@ -3360,8 +3445,8 @@ const sync = (() => {
         if (w.status === 409 || w.status === 422) { if (n < 4) continue; throw new Error('net'); }   // the other device wrote first
         throw new Error([401, 403, 404].includes(w.status) ? 'key' : 'net');
       }
-      state = 'Синхронизировано в ' + new Date().toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });
-    } catch (e) { state = e.message === 'key' ? 'Ключ не подходит или закончился. Создайте новый.' : 'Нет связи с GitHub. Избранное сохранено здесь, повторю позже.'; }
+      state = T('Синхронизировано в ') + new Date().toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
+    } catch (e) { state = e.message === 'key' ? T('Ключ не подходит или закончился. Создайте новый.') : T('Нет связи с GitHub. Избранное сохранено здесь, повторю позже.'); }
     busy = false; show();
     if (again) { again = false; return run(); }
   }
@@ -3369,23 +3454,23 @@ const sync = (() => {
 
   function show() {
     $('syncoff').hidden = !!key; $('syncon').hidden = !key; $('syncstate').textContent = state; if (!key) $('qr').replaceChildren();
-    $('synctitle').textContent = key ? 'Общее избранное: включено' : 'Одно избранное на телефоне и компьютере';
+    $('synctitle').textContent = key ? T('Общее избранное: включено') : T('Одно избранное на телефоне и компьютере');
   }
-  function connect(k) { key = k; store.set('synckey', key); state = 'Подключаюсь…'; show(); return run(); }
+  function connect(k) { key = k; store.set('synckey', key); state = T('Подключаюсь…'); show(); return run(); }
   $('syncform').onsubmit = e => {
     e.preventDefault(); const k = $('synckey').value.trim();
-    if (!/^(github_pat_|ghp_)\w{20,}$/.test(k)) { $('syncerr').textContent = 'Это не похоже на ключ: он начинается с github_pat_.'; return; }
+    if (!/^(github_pat_|ghp_)\w{20,}$/.test(k)) { $('syncerr').textContent = T('Это не похоже на ключ: он начинается с github_pat_.'); return; }
     $('syncerr').textContent = ''; $('synckey').value = ''; connect(k);
   };
-  $('syncnow').onclick = () => { state = 'Обновляю…'; show(); run(); };
+  $('syncnow').onclick = () => { state = T('Обновляю…'); show(); run(); };
   $('syncstop').onclick = () => { key = ''; store.set('synckey', ''); state = ''; show(); };
   $('syncphone').onclick = () => {
     if ($('qr').firstChild) return $('qr').replaceChildren();
     const q = qrcode(0, 'M'); q.addData(SITE + '#sync=' + key); q.make();
     const n = q.getModuleCount(), NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
     let d = ''; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x + 4} ${y + 4}h1v1h-1z`;
-    svg.setAttribute('viewBox', `0 0 ${n + 8} ${n + 8}`); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'QR-код для телефона'); svg.setAttribute('shape-rendering', 'crispEdges'); p.setAttribute('d', d); svg.append(p);
-    const t = document.createElement('p'); t.textContent = 'Наведите камеру телефона и откройте ссылку. В коде ваш ключ: не показывайте его другим.';
+    svg.setAttribute('viewBox', `0 0 ${n + 8} ${n + 8}`); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', T('QR-код для телефона')); svg.setAttribute('shape-rendering', 'crispEdges'); p.setAttribute('d', d); svg.append(p);
+    const t = document.createElement('p'); t.textContent = T('Наведите камеру телефона и откройте ссылку. В коде ваш ключ: не показывайте его другим.');
     $('qr').replaceChildren(svg, t);
   };
   function begin() {

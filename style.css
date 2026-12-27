@@ -10,6 +10,8 @@ button,summary,.btn{cursor:pointer}
 main :focus-visible{outline-color:var(--mark)}
 #bar{background:var(--blue);color:#fff;padding-top:max(16px,env(safe-area-inset-top));user-select:none}
 .phone{display:none!important}
+#corner{flex:none;display:flex;gap:8px}
+#tv{flex:none;width:44px;height:36px;padding:0;border:2px solid #ffffff80;border-radius:18px;background:none;color:#fff}#tv[hidden]{display:none}#tv[aria-pressed=true]{background:var(--sun);color:#0c1238;border-color:var(--sun)}#tv svg{display:block;margin:auto;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #ui{flex:none;min-width:44px;height:36px;border:2px solid #ffffff80;border-radius:18px;background:none;font-size:14px;font-weight:600}
 #tuner{user-select:none;-webkit-user-select:none;background:var(--blue);color:#fff;padding:0 0 20px;color-scheme:dark}
 .top,.now,.controls,.extras,main,footer{max-width:1080px;margin-inline:auto;padding-inline:max(16px,env(safe-area-inset-left))}
@@ -107,7 +109,7 @@ li .st{grid-template-columns:minmax(0,1fr)}
 #tuner{position:fixed;inset:auto 0 0;z-index:5;padding:10px 0 calc(12px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0;box-shadow:0 -6px 24px #0003}
 .now{padding-block:0 8px;padding-right:68px;text-align:left}
 /* The status gets a line of its own: beside the title it ran over the version and the alarm time. */
-.top{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px}h1{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font-size:15px}.sub{white-space:nowrap;line-height:1}#ver{font-size:13px;margin-left:0}#ui{grid-area:1/2}#status{grid-column:1/-1;text-align:left;font-size:13px;line-height:1.25;min-height:1.25em}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px}h1{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font-size:15px}.sub{white-space:nowrap;line-height:1}#ver{font-size:13px;margin-left:0}#corner{grid-area:1/2}#status{grid-column:1/-1;text-align:left;font-size:13px;line-height:1.25;min-height:1.25em}
 h2{font-size:18px;-webkit-line-clamp:1}
 #meta{margin-top:2px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #song{margin-top:3px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tuner.open #song{white-space:normal}

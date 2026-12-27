@@ -21,6 +21,7 @@ const EN = {
   'Кнопки наушников листают': 'Headphone buttons browse', 'список, откуда включена станция': 'the list the station came from', 'только избранное': 'favourites only',
   'Громкость': 'Volume', 'Таймер сна': 'Sleep timer', 'выключен': 'off', '15 минут': '15 minutes', '30 минут': '30 minutes', '1 час': '1 hour', '1,5 часа': '1.5 hours',
   'Сёрфинг: по': 'Surfing: every', 'Называть станции': 'Say station names', 'всегда': 'always', 'только в сёрфинге': 'only while surfing', 'не называть': 'never', 'Голос': 'Voice', 'Проверить голос': 'Test the voice', 'Голос работает': 'The voice works', 'радио стояло после голоса, продолжаю': 'the radio had stopped after the voice, going on', 'голос остановил радио': 'the voice paused the radio', 'сёрфинг застрял, иду дальше': 'surfing got stuck, moving on', 'браузер не дал включить звук': 'the browser refused to start the sound', 'Журнал работы': 'Activity log',
+  'На телевизор': 'Play on TV', 'На телевизоре: ': 'On TV: ', 'передаю на: ': 'casting to: ', 'передача закончена': 'casting ended', 'Не удалось подключиться к телевизору': 'Could not connect to the TV',
   'Проверяю голос…': 'Testing the voice…', 'голос: ': 'voice: ', 'нет записи': 'no recording', 'радио ушло на задний план': 'the radio went to the background', 'радио снова на экране': 'the radio is on screen again',
   'Этот браузер не умеет говорить. Откройте сайт в Chrome или Safari, не внутри другого приложения.': 'This browser cannot speak. Open the site in Chrome or Safari, not inside another app.',
   'Браузер произнёс «Голос работает». Если вы не услышали, прибавьте громкость и выключите беззвучный режим.': 'The browser said “The voice works”. If you did not hear it, turn the volume up and silent mode off.',
@@ -76,7 +77,7 @@ if (LANG === 'en') {
   const put = s => { const k = s.trim(); return k in EN ? s.replace(k, () => EN[k]) : s; };
   const walk = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_TEXT);
   while (walk.nextNode()) if (!/^(SCRIPT|STYLE)$/.test(walk.currentNode.parentNode.nodeName)) walk.currentNode.data = put(walk.currentNode.data);
-  for (const a of ['aria-label', 'placeholder', 'content']) for (const e of document.querySelectorAll(`[${a}]`)) e.setAttribute(a, put(e.getAttribute(a)));
+  for (const a of ['aria-label', 'title', 'placeholder', 'content']) for (const e of document.querySelectorAll(`[${a}]`)) e.setAttribute(a, put(e.getAttribute(a)));
   document.querySelector('link[rel=manifest]')?.setAttribute('href', 'manifest-en.webmanifest');
 }
 {

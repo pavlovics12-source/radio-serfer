@@ -284,6 +284,10 @@ const canBridge = () => { if (ANDROID || !canLower || navigator.maxTouchPoints >
 async function start() {
   const my = ++token, s = current;
   wanted = true; heard = false; cutOff = false; icon(); say(T('Настраиваюсь…')); songs.stop(); showSong('');
+  if (tv.on) {                                  // the TV plays, this device is silent
+    crossing = false; release(); bridge.pause();
+    watchdog = setTimeout(() => my === token && fail(), 20000); return tv.play(s, my);
+  }
   if (canBridge() && audio.getAttribute('src')) {
     clearTimeout(watchdog); crossing = true; audio.pause();
     await Promise.race([bridge.play().catch(() => {}), new Promise(ok => setTimeout(ok, 400))]);
@@ -315,7 +319,7 @@ function fail() {
   } else if (dir && ++fails < 8 && source().length > 1) { say(T('Станция молчит, ищу дальше…')); return hop(dir, source); }
   stopSurf(); stop(); say(secure && !/^https:/i.test(current.url) ? T('Эта станция играет только в файле для компьютера') : T('Станция не отвечает'));
 }
-function stop(full = false) { songs.stop(); wanted = false; cutOff = false; crossing = false; token++; full ? release() : hold(); bridge.pause(); icon(); if (current) say(T('Пауза')); }
+function stop(full = false) { songs.stop(); wanted = false; cutOff = false; crossing = false; token++; if (tv.on) { clearTimeout(watchdog); tv.stop(); } else full ? release() : hold(); bridge.pause(); icon(); if (current) say(T('Пауза')); }
 const resume = () => { if (wanted) return; if (!current) return toggle(); dir = 0; retries = 0; start(); };
 const pause = () => { if (wanted) { hush(); stopSurf(); stop(); } };
 function toggle() {
@@ -341,9 +345,13 @@ function icon() {
 }
 audio.addEventListener('playing', () => {
   if (cutOff && !wanted) { const again = surfCut; surfCut = false; resume(); if (again) surfOn(); return; }   // the phone gave the sound back after a call
-  if (!wanted || holding || crossing) return;
+  if (!wanted || holding || crossing || tv.on) return;
+  onAir();
+});
+const onAirText = () => tv.on ? T('На телевизоре: ') + tv.name : surfing ? T('Сёрфинг: в эфире') : T('В эфире');
+function onAir() {
   bridge.pause(); clearTimeout(watchdog); const first = !heard; heard = true; fails = 0; retries = 0;
-  say(surfing ? T('Сёрфинг: в эфире') : T('В эфире'));
+  say(onAirText());
   if (!first) return;
   songs.watch(current, showSong);
   api('url/' + current.id).catch(() => {});     // counts the listen for the community ranking
@@ -351,7 +359,7 @@ audio.addEventListener('playing', () => {
   if (surfing) armSurf();
   // Going on after a pause or a dropped line is not a switch, and the alarm does not talk.
   const fresh = switched; switched = false; if (surfing || fresh && !rang && $('tell').value === '2') announce(current);
-});
+}
 audio.addEventListener('waiting', () => {
   if (!wanted || !heard) return;
   say(T('Буферизация…')); clearTimeout(watchdog);
@@ -572,7 +580,7 @@ addEventListener('pointerup', () => {
 /* ---------- controls ---------- */
 const step = d => { stopSurf(); fails = 0; hop(d); };
 $('play').onclick = toggle; $('next').onclick = () => step(1); $('prev').onclick = () => step(-1); $('fav').onclick = () => toggleFav(current);
-$('vol').oninput = () => { audio.volume = $('vol').value / 100; store.set('vol', $('vol').value); };
+$('vol').oninput = () => { if (tv.on) tv.volume($('vol').value / 100); audio.volume = $('vol').value / 100; store.set('vol', $('vol').value); };
 let sleepAt = 0;
 $('sleep').onchange = () => { sleepAt = +$('sleep').value ? Date.now() + $('sleep').value * 60000 : 0; };
 setInterval(() => {

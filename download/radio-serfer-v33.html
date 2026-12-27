@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-version="32">
+<html lang="ru" data-version="33">
 <head>
 <meta charset="utf-8">
 <title>Радиосёрфер</title>
@@ -22,6 +22,8 @@ button,summary,.btn{cursor:pointer}
 main :focus-visible{outline-color:var(--mark)}
 #bar{background:var(--blue);color:#fff;padding-top:max(16px,env(safe-area-inset-top));user-select:none}
 .phone{display:none!important}
+#corner{flex:none;display:flex;gap:8px}
+#tv{flex:none;width:44px;height:36px;padding:0;border:2px solid #ffffff80;border-radius:18px;background:none;color:#fff}#tv[hidden]{display:none}#tv[aria-pressed=true]{background:var(--sun);color:#0c1238;border-color:var(--sun)}#tv svg{display:block;margin:auto;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #ui{flex:none;min-width:44px;height:36px;border:2px solid #ffffff80;border-radius:18px;background:none;font-size:14px;font-weight:600}
 #tuner{user-select:none;-webkit-user-select:none;background:var(--blue);color:#fff;padding:0 0 20px;color-scheme:dark}
 .top,.now,.controls,.extras,main,footer{max-width:1080px;margin-inline:auto;padding-inline:max(16px,env(safe-area-inset-left))}
@@ -119,7 +121,7 @@ li .st{grid-template-columns:minmax(0,1fr)}
 #tuner{position:fixed;inset:auto 0 0;z-index:5;padding:10px 0 calc(12px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0;box-shadow:0 -6px 24px #0003}
 .now{padding-block:0 8px;padding-right:68px;text-align:left}
 /* The status gets a line of its own: beside the title it ran over the version and the alarm time. */
-.top{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px}h1{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font-size:15px}.sub{white-space:nowrap;line-height:1}#ver{font-size:13px;margin-left:0}#ui{grid-area:1/2}#status{grid-column:1/-1;text-align:left;font-size:13px;line-height:1.25;min-height:1.25em}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px}h1{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font-size:15px}.sub{white-space:nowrap;line-height:1}#ver{font-size:13px;margin-left:0}#corner{grid-area:1/2}#status{grid-column:1/-1;text-align:left;font-size:13px;line-height:1.25;min-height:1.25em}
 h2{font-size:18px;-webkit-line-clamp:1}
 #meta{margin-top:2px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #song{margin-top:3px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tuner.open #song{white-space:normal}
@@ -136,7 +138,7 @@ h2{font-size:18px;-webkit-line-clamp:1}
 </head>
 <body>
 <div id="bar">
-  <div class="top"><h1>Радиосёрфер <span class="sub"><span id="ver"></span> <span id="bell" hidden></span></span></h1><p id="status" role="status">Загружаю станции…</p><button id="ui" type="button"></button></div>
+  <div class="top"><h1>Радиосёрфер <span class="sub"><span id="ver"></span> <span id="bell" hidden></span></span></h1><p id="status" role="status">Загружаю станции…</p><span id="corner"><button id="tv" type="button" aria-label="На телевизор" title="На телевизор" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><path d="M3 8V5h18v14h-7M3 19v-1a1 1 0 0 1 1 1zM3 15a4 4 0 0 1 4 4M3 11.5a7.5 7.5 0 0 1 7.500 7.500"/></svg></button><button id="ui" type="button"></button></span></div>
   <p id="newer" hidden></p>
 </div>
 <header id="tuner">
@@ -259,6 +261,7 @@ const EN = {
   'Кнопки наушников листают': 'Headphone buttons browse', 'список, откуда включена станция': 'the list the station came from', 'только избранное': 'favourites only',
   'Громкость': 'Volume', 'Таймер сна': 'Sleep timer', 'выключен': 'off', '15 минут': '15 minutes', '30 минут': '30 minutes', '1 час': '1 hour', '1,5 часа': '1.5 hours',
   'Сёрфинг: по': 'Surfing: every', 'Называть станции': 'Say station names', 'всегда': 'always', 'только в сёрфинге': 'only while surfing', 'не называть': 'never', 'Голос': 'Voice', 'Проверить голос': 'Test the voice', 'Голос работает': 'The voice works', 'радио стояло после голоса, продолжаю': 'the radio had stopped after the voice, going on', 'голос остановил радио': 'the voice paused the radio', 'сёрфинг застрял, иду дальше': 'surfing got stuck, moving on', 'браузер не дал включить звук': 'the browser refused to start the sound', 'Журнал работы': 'Activity log',
+  'На телевизор': 'Play on TV', 'На телевизоре: ': 'On TV: ', 'передаю на: ': 'casting to: ', 'передача закончена': 'casting ended', 'Не удалось подключиться к телевизору': 'Could not connect to the TV',
   'Проверяю голос…': 'Testing the voice…', 'голос: ': 'voice: ', 'нет записи': 'no recording', 'радио ушло на задний план': 'the radio went to the background', 'радио снова на экране': 'the radio is on screen again',
   'Этот браузер не умеет говорить. Откройте сайт в Chrome или Safari, не внутри другого приложения.': 'This browser cannot speak. Open the site in Chrome or Safari, not inside another app.',
   'Браузер произнёс «Голос работает». Если вы не услышали, прибавьте громкость и выключите беззвучный режим.': 'The browser said “The voice works”. If you did not hear it, turn the volume up and silent mode off.',
@@ -314,7 +317,7 @@ if (LANG === 'en') {
   const put = s => { const k = s.trim(); return k in EN ? s.replace(k, () => EN[k]) : s; };
   const walk = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_TEXT);
   while (walk.nextNode()) if (!/^(SCRIPT|STYLE)$/.test(walk.currentNode.parentNode.nodeName)) walk.currentNode.data = put(walk.currentNode.data);
-  for (const a of ['aria-label', 'placeholder', 'content']) for (const e of document.querySelectorAll(`[${a}]`)) e.setAttribute(a, put(e.getAttribute(a)));
+  for (const a of ['aria-label', 'title', 'placeholder', 'content']) for (const e of document.querySelectorAll(`[${a}]`)) e.setAttribute(a, put(e.getAttribute(a)));
   document.querySelector('link[rel=manifest]')?.setAttribute('href', 'manifest-en.webmanifest');
 }
 {
@@ -3163,6 +3166,10 @@ const canBridge = () => { if (ANDROID || !canLower || navigator.maxTouchPoints >
 async function start() {
   const my = ++token, s = current;
   wanted = true; heard = false; cutOff = false; icon(); say(T('Настраиваюсь…')); songs.stop(); showSong('');
+  if (tv.on) {                                  // the TV plays, this device is silent
+    crossing = false; release(); bridge.pause();
+    watchdog = setTimeout(() => my === token && fail(), 20000); return tv.play(s, my);
+  }
   if (canBridge() && audio.getAttribute('src')) {
     clearTimeout(watchdog); crossing = true; audio.pause();
     await Promise.race([bridge.play().catch(() => {}), new Promise(ok => setTimeout(ok, 400))]);
@@ -3194,7 +3201,7 @@ function fail() {
   } else if (dir && ++fails < 8 && source().length > 1) { say(T('Станция молчит, ищу дальше…')); return hop(dir, source); }
   stopSurf(); stop(); say(secure && !/^https:/i.test(current.url) ? T('Эта станция играет только в файле для компьютера') : T('Станция не отвечает'));
 }
-function stop(full = false) { songs.stop(); wanted = false; cutOff = false; crossing = false; token++; full ? release() : hold(); bridge.pause(); icon(); if (current) say(T('Пауза')); }
+function stop(full = false) { songs.stop(); wanted = false; cutOff = false; crossing = false; token++; if (tv.on) { clearTimeout(watchdog); tv.stop(); } else full ? release() : hold(); bridge.pause(); icon(); if (current) say(T('Пауза')); }
 const resume = () => { if (wanted) return; if (!current) return toggle(); dir = 0; retries = 0; start(); };
 const pause = () => { if (wanted) { hush(); stopSurf(); stop(); } };
 function toggle() {
@@ -3220,9 +3227,13 @@ function icon() {
 }
 audio.addEventListener('playing', () => {
   if (cutOff && !wanted) { const again = surfCut; surfCut = false; resume(); if (again) surfOn(); return; }   // the phone gave the sound back after a call
-  if (!wanted || holding || crossing) return;
+  if (!wanted || holding || crossing || tv.on) return;
+  onAir();
+});
+const onAirText = () => tv.on ? T('На телевизоре: ') + tv.name : surfing ? T('Сёрфинг: в эфире') : T('В эфире');
+function onAir() {
   bridge.pause(); clearTimeout(watchdog); const first = !heard; heard = true; fails = 0; retries = 0;
-  say(surfing ? T('Сёрфинг: в эфире') : T('В эфире'));
+  say(onAirText());
   if (!first) return;
   songs.watch(current, showSong);
   api('url/' + current.id).catch(() => {});     // counts the listen for the community ranking
@@ -3230,7 +3241,7 @@ audio.addEventListener('playing', () => {
   if (surfing) armSurf();
   // Going on after a pause or a dropped line is not a switch, and the alarm does not talk.
   const fresh = switched; switched = false; if (surfing || fresh && !rang && $('tell').value === '2') announce(current);
-});
+}
 audio.addEventListener('waiting', () => {
   if (!wanted || !heard) return;
   say(T('Буферизация…')); clearTimeout(watchdog);
@@ -3451,7 +3462,7 @@ addEventListener('pointerup', () => {
 /* ---------- controls ---------- */
 const step = d => { stopSurf(); fails = 0; hop(d); };
 $('play').onclick = toggle; $('next').onclick = () => step(1); $('prev').onclick = () => step(-1); $('fav').onclick = () => toggleFav(current);
-$('vol').oninput = () => { audio.volume = $('vol').value / 100; store.set('vol', $('vol').value); };
+$('vol').oninput = () => { if (tv.on) tv.volume($('vol').value / 100); audio.volume = $('vol').value / 100; store.set('vol', $('vol').value); };
 let sleepAt = 0;
 $('sleep').onchange = () => { sleepAt = +$('sleep').value ? Date.now() + $('sleep').value * 60000 : 0; };
 setInterval(() => {
@@ -3667,6 +3678,70 @@ addEventListener('resize', () => mark(false));
   }).catch(() => {});
   if (secure && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
+</script>
+<script>
+'use strict';
+// Sends the station to a TV or speaker with Google Cast. Uses Google's free ready-made receiver, so nothing is registered or paid for.
+// The TV plays the stream itself; the phone stays the remote control and does the surfing. The button shows only when a device is found.
+const tv = (() => {
+  const TYPES = { MP3: 'audio/mpeg', AAC: 'audio/aac', 'AAC+': 'audio/aac', OGG: 'audio/ogg', FLAC: 'audio/flac' };
+  const me = { on: false, name: '', play, stop: silenceTv, volume }, b = $('tv');
+  let context = null;
+  const session = () => context?.getCurrentSession();
+
+  function play(s, my) {
+    const c = chrome.cast.media, hls = s.hls || /\.m3u8(\?|$)/i.test(s.url);
+    const info = new c.MediaInfo(s.url, hls ? 'application/x-mpegURL' : TYPES[(s.codec || '').toUpperCase()] || 'audio/mpeg');
+    info.streamType = c.StreamType.LIVE;
+    info.metadata = new c.GenericMediaMetadata(); info.metadata.title = s.name; info.metadata.subtitle = describe(s);
+    info.metadata.images = [new chrome.cast.Image(new URL('icon-512.png', location.href).href)];
+    const request = new c.LoadRequest(info); request.autoplay = true;
+    session().loadMedia(request).then(() => my === token && follow(session()?.getMediaSession(), my), () => my === token && fail());
+  }
+  // Commands given on the TV itself and streams it could not play come back this way.
+  function follow(media, my) {
+    if (!media) return fail();
+    const look = () => {
+      if (my !== token || !me.on) return;
+      const { playerState: is, idleReason: why } = media, S = chrome.cast.media.PlayerState;
+      if (is === S.PLAYING) onAir();
+      else if (is === S.PAUSED && heard) pause();
+      else if (is === S.IDLE && (why === 'ERROR' || why === 'FINISHED')) fail();
+      else if (is === S.IDLE && why === 'CANCELLED' && heard) pause();
+    };
+    media.addUpdateListener(look); look();
+  }
+  function silenceTv() { session()?.getMediaSession()?.stop(new chrome.cast.media.StopRequest(), () => {}, () => {}); }
+  function volume(v) { session()?.setVolume(v)?.catch?.(() => {}); }
+
+  function changed({ sessionState }) {
+    const S = cast.framework.SessionState;
+    if (sessionState === S.SESSION_STARTED || sessionState === S.SESSION_RESUMED) {
+      me.on = true; me.name = session()?.getCastDevice()?.friendlyName || ''; note(T('передаю на: ') + me.name);
+      const media = session()?.getMediaSession();
+      if (sessionState === S.SESSION_STARTED) { if (current) { dir = 0; retries = 0; start(); } else toggle(); }
+      else if (wanted) start();                 // the line to the TV was lost for a moment
+      else if (current && media?.playerState === 'PLAYING') { wanted = true; heard = true; icon(); say(onAirText()); follow(media, token); }
+    } else if (sessionState === S.SESSION_ENDED) {
+      const was = me.on && wanted; me.on = false; note(T('передача закончена'));
+      if (was) { stopSurf(); stop(); }
+    }
+    b.setAttribute('aria-pressed', me.on);
+  }
+
+  b.onclick = () => context?.requestSession().catch(why => { if (why !== 'cancel') { note('cast: ' + why); say(T('Не удалось подключиться к телевизору')); } });
+  if (secure && window.chrome && !/Web0S|SmartTV|SMART-TV|Tizen/i.test(navigator.userAgent)) {
+    window.__onGCastApiAvailable = ok => {
+      if (!ok) return;
+      const f = cast.framework, E = f.CastContextEventType; context = f.CastContext.getInstance();
+      context.setOptions({ receiverApplicationId: chrome.cast.media.DEFAULT_MEDIA_RECEIVER_APP_ID, autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED });
+      const seen = () => { b.hidden = context.getCastState() === f.CastState.NO_DEVICES_AVAILABLE; };
+      context.addEventListener(E.CAST_STATE_CHANGED, seen); context.addEventListener(E.SESSION_STATE_CHANGED, changed); seen();
+    };
+    const s = document.createElement('script'); s.async = true; s.src = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1'; document.head.append(s);
+  }
+  return me;
+})();
 </script>
 <script>
 'use strict';

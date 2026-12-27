@@ -50,7 +50,7 @@ const globe = (() => {
       cx.lineWidth = 4; cx.strokeStyle = '#0c1238'; cx.strokeText(name, p[0], p[1] - 17); cx.fillStyle = '#fff'; cx.fillText(name, p[0], p[1] - 17);
     }
   }
-  const redraw = () => { frame ||= requestAnimationFrame(draw); };
+  const redraw = () => { frame = frame || requestAnimationFrame(draw); };
   function stir() { moving = true; clearTimeout(calm); calm = setTimeout(() => { moving = false; redraw(); }, 160); redraw(); }
   const turn = (dx, dy) => { const f = 57.3 / proj.scale(); rot = [rot[0] + dx * f, Math.max(-85, Math.min(85, rot[1] - dy * f))]; stir(); };
   const zoom = f => { k = Math.max(1, Math.min(24, k * f)); stir(); };

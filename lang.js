@@ -1,4 +1,6 @@
 'use strict';
+// Missing in the browsers of LG TVs up to 2023.
+if (!AbortSignal.timeout) AbortSignal.timeout = ms => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };
 // Two languages. The Russian text is the key; T() gives its English version, {0} and {1} are filled from the arguments.
 const LANG = (() => {
   const asked = new URLSearchParams(location.search).get('lang');
